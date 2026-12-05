@@ -7,6 +7,7 @@ struct ExchangeView: View {
     /// 탭이 보일 때마다 다시 불러오기 (탭 모드)
     var active = true
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var session: SessionStore
     @State private var catalog: Catalog?
     @State private var error: String?
     @State private var category = "all"
@@ -70,7 +71,12 @@ struct ExchangeView: View {
                 HStack { Spacer(); Button(cheapFirst ? "포인트 낮은순 ⌄" : "추천순 ⌄") { cheapFirst.toggle() }.font(.footnote.bold()).foregroundStyle(Brand.gray) }
                     .padding(.horizontal, 20).padding(.top, 12)
 
-                if catalog == nil {
+                if !session.isLoggedIn {
+                    VStack(spacing: 12) {
+                        Text("로그인하면 교환할 수 있는 상품권을 볼 수 있어요").foregroundStyle(Brand.gray).multilineTextAlignment(.center)
+                        PillButton(title: "로그인", active: true) { session.showLogin = true }
+                    }.frame(maxWidth: .infinity).padding(.vertical, 40)
+                } else if catalog == nil {
                     Text(error ?? "상품을 불러오는 중…").foregroundStyle(Brand.gray).frame(maxWidth: .infinity).padding(.vertical, 40)
                 } else if items.isEmpty {
                     Text("곧 오픈해요\n교환할 수 있는 상품을 준비하고 있어요").multilineTextAlignment(.center)
@@ -85,7 +91,7 @@ struct ExchangeView: View {
             }
         }
         .background(Color.white)
-        .task(id: active) { if active { await load() } }
+        .task(id: active) { if active && session.isLoggedIn { await load() } }
         .overlay {
             if let item = confirm {
                 let bal = catalog?.balance ?? 0
