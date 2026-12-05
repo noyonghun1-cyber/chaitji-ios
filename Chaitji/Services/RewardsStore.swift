@@ -1,0 +1,104 @@
+import SwiftUI
+
+/// 혜택 탭·홈이 같이 쓰는 포인트 상태 (마지막 잔액은 캐시해서 바로 보여줌)
+@MainActor
+final class RewardsStore: ObservableObject {
+    static let shared = RewardsStore()
+    @Published var account = RewardAccount()
+    @Published var loaded = false
+    @Published var loading = false
+    @Published var toast: String?
+    @Published var busy: Set<String> = []
+    private let api = RewardsAPI()
+    private var warmed = false
+
+    init() { account.balance = Int64(UserDefaults.standard.integer(forKey: "cached_balance")) }
+
+    func load() async {
+        loading = true; defer { loading = false }
+        do {
+            account = try await api.account()
+            loaded = true
+            UserDefaults.standard.set(Int(account.balance), forKey: "cached_balance")
+            if !warmed { warmed = true; api.warm(account) }
+            if account.welcomeAmount > 0 { toast = "가입 축하 \(account.welcomeAmount)P가 적립됐어요!" }
+        } catch { toast = error.localizedDescription }
+    }
+
+    private func claim(_ key: String, _ work: () async throws -> [String: Any], success: (Int64, [String: Any]) -> String?) async {
+        guard !busy.contains(key) else { return }
+        busy.insert(key); defer { busy.remove(key) }
+        do {
+            let d = try await work()
+            let balance = (d["balance"] as? NSNumber)?.int64Value ?? account.balance
+            let amount = (d["amount"] as? NSNumber)?.int64Value ?? 0
+            account.balance = balance
+            UserDefaults.standard.set(Int(balance), forKey: "cached_balance")
+            if d["alreadyClaimed"] as? Bool == true { toast = "이미 받았어요." }
+            else { toast = success(amount, d) }
+            await load()
+        } catch { toast = error.localizedDescription }
+    }
+
+    func attendance(restore: Bool = false) async {
+        if restore { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 기록을 지킬 수 있어요."; return } }
+        await claim("attendance", { try await api.claimAttendance(restore: restore) }) { amount, d in
+            let bonus = (d["bonus"] as? NSNumber)?.int64Value ?? 0
+            let streak = (d["streak"] as? NSNumber)?.intValue ?? 0
+            return bonus > 0 ? "출석 \(amount)P + 연속 보너스 \(bonus)P! (\(streak)일째)" : "출석 \(amount)P 적립! (\(streak)일째)"
+        }
+    }
+
+    func stepSlot(_ slot: StepSlot, restore: Bool) async {
+        if restore { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 받을 수 있어요."; return } }
+        await claim("slot-\(slot.id)", { try await api.claimStepSlot(slot.id, restore: restore) }) { a, _ in "걸음 \(a)P 적립!" }
+    }
+
+    func stepTier(_ tier: StepTier, steps: Int) async {
+        await claim("tier-\(tier.steps)", { try await api.claimSteps(tier: tier.steps, steps: steps) }) { a, _ in "\(tier.steps.formatted())걸음 \(a)P 적립!" }
+    }
+
+    func watchAd() async {
+        guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 포인트를 드려요."; return }
+        await claim("ad", { try await api.claimAd() }) { a, _ in "광고 시청 \(a)P 적립!" }
+    }
+
+    func spin(bonus: Bool) async -> (index: Int, amount: Int64)? {
+        if bonus { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 한 번 더 돌릴 수 있어요."; return nil } }
+        busy.insert("roulette"); defer { busy.remove("roulette") }
+        do {
+            let d = try await api.spinRoulette(bonus: bonus)
+            account.balance = (d["balance"] as? NSNumber)?.int64Value ?? account.balance
+            if d["alreadySpun"] as? Bool == true { toast = "오늘은 이미 돌렸어요."; return nil }
+            return ((d["index"] as? NSNumber)?.intValue ?? -1, (d["amount"] as? NSNumber)?.int64Value ?? 0)
+        } catch { toast = error.localizedDescription; return nil }
+    }
+
+    /// 지금 받을 수 있는 포인트 (만보기·주행·출석·하루3번) — 혜택 아이콘 "+NP"와 홈 "아직 안 받은 포인트" 알림이 같이 씀
+    func unclaimedParts(todaySteps: Int) -> [(String, Int64)] {
+        guard loaded else { return [] }
+        let a = account
+        var parts: [(String, Int64)] = []
+        if a.stepsEnabled {
+            let s = a.stepTiers.filter { !$0.claimed && todaySteps >= $0.steps }.reduce(Int64(0)) { $0 + $1.points }
+            if s > 0 { parts.append(("만보기", s)) }
+        }
+        let trips = a.pendingTrips.reduce(Int64(0)) { $0 + $1.points }
+        if trips > 0 { parts.append(("주행", trips)) }
+        if a.attendanceEnabled && !a.claimed && a.attendanceBrokenStreak == 0 { parts.append(("출석", a.attendancePoints)) }
+        let slots = a.stepSlots.filter { !$0.claimed && a.serverHour >= $0.start && a.serverHour < $0.end }.reduce(Int64(0)) { $0 + $1.points }
+        if slots > 0 { parts.append(("하루3번", slots)) }
+        return parts
+    }
+
+    /// 주행 적립 팝업 (혜택 카드 "받기"·알림 모두 이 팝업으로 열려서 2배 선택지가 항상 보임)
+    @Published var tripPopup: PendingTrip?
+
+    func claimTrip(_ trip: PendingTrip, double: Bool = false) async {
+        if double { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 2배로 받을 수 있어요."; return } }
+        await claim("trip-\(trip.id)", { try await api.claimTrip(trip.id, double: double) }) { a, _ in
+            DriveTracker.markClaimed(trip.id)
+            return double ? "광고 2배! 주행 포인트 \(a)P가 적립됐어요!" : "🚗 주행 \(a)P 적립!"
+        }
+    }
+}

@@ -1,0 +1,41 @@
+# Codemagic (클라우드 맥) 빌드 → TestFlight 자동 업로드
+# App Store Connect API 키: 팀 통합 "Jeongbotong ASC Key" (같은 애플 팀)
+#       차있지 네이버 로그인 비밀값: 환경변수 그룹 "chaitji_secrets" 의 NAVER_LOGIN_CLIENT_SECRET
+workflows:
+  chaitji-testflight:
+    name: 차있지 iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Jeongbotong ASC Key
+    environment:
+      groups:
+        - chaitji_secrets
+      vars:
+        APP_STORE_APPLE_ID: 0000000000  # App Store Connect 에서 "차있지" 앱을 만든 뒤 Apple ID 로 교체
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.chaitji.app
+    scripts:
+      - name: 비밀값 파일 만들기
+        script: |
+          sed "s/^NAVER_LOGIN_CLIENT_SECRET = .*/NAVER_LOGIN_CLIENT_SECRET = $NAVER_LOGIN_CLIENT_SECRET/" Config/Secrets.public.xcconfig > Config/Secrets.xcconfig
+      - name: Xcode 프로젝트 생성
+        script: |
+          brew install xcodegen
+          xcodegen generate
+      - name: 서명 설정
+        script: xcode-project use-profiles
+      - name: 빌드 번호 올리기
+        script: |
+          N=$(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0) + 1))
+          agvtool new-version -all $N
+      - name: IPA 빌드
+        script: xcode-project build-ipa --project Chaitji.xcodeproj --scheme Chaitji
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

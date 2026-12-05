@@ -1,0 +1,67 @@
+name: App Store screenshots
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp Config/Secrets.public.xcconfig Config/Secrets.xcconfig
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build for simulator
+        run: |
+          xcodebuild -project Chaitji.xcodeproj -scheme Chaitji -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro Max' -derivedDataPath dd \
+            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build | tail -5
+      - name: Shoot
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available | grep "iPhone 16 Pro Max" | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          xcrun simctl status_bar $UDID override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl location $UDID set 37.4865,126.9816 || true
+          APP=$(find dd/Build/Products -name "Chaitji.app" -maxdepth 3 | head -1)
+          xcrun simctl install $UDID "$APP"
+          for p in location-always location motion photos; do xcrun simctl privacy $UDID grant $p com.chaitji.app || true; done
+          mkdir -p store-screenshots
+          xcrun simctl launch --console-pty $UDID com.chaitji.app -startTab home -noATT > console.txt 2>&1 &
+          CP=$!; sleep 30; kill $CP 2>/dev/null || true
+          xcrun simctl terminate $UDID com.chaitji.app || true
+          grep -iE "validat|metal|texture|assert|fatal|width|height" console.txt | head -20 || true
+          tail -5 console.txt || true
+          for t in home drive benefits shop my; do
+            xcrun simctl terminate $UDID com.chaitji.app || true
+            xcrun simctl launch $UDID com.chaitji.app -startTab $t -noATT
+            sleep 25
+            xcrun simctl io $UDID screenshot store-screenshots/$t.png
+          done
+          for s in roulette attendance; do
+            xcrun simctl terminate $UDID com.chaitji.app || true
+            xcrun simctl launch $UDID com.chaitji.app -startTab benefits -openScreen $s -noATT
+            sleep 15
+            xcrun simctl io $UDID screenshot store-screenshots/screen-$s.png
+          done
+          sips -g pixelWidth -g pixelHeight store-screenshots/*.png
+      - name: Crash reports
+        if: always()
+        run: |
+          for f in $(ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i chaitji | head -2); do
+            echo "=== $f"; python3 - "$HOME/Library/Logs/DiagnosticReports/$f" <<'PY'
+          import json, sys
+          raw = open(sys.argv[1]).read().split("\n", 1)
+          d = json.loads(raw[1])
+          print("exception:", d.get("exception"), d.get("termination"))
+          print("asi:", d.get("asi"))
+          imgs = d.get("usedImages", [])
+          ft = d.get("faultingThread", 0)
+          for fr in d["threads"][ft]["frames"][:40]:
+              img = imgs[fr["imageIndex"]].get("name", "?") if fr.get("imageIndex") is not None and fr["imageIndex"] < len(imgs) else "?"
+              print(img, fr.get("symbol", ""), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
+          PY
+          done
+      - name: Commit screenshots
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add store-screenshots && git commit -m "Simulator screenshots" && git push
