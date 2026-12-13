@@ -81,14 +81,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 28).box()
             }.buttonStyle(.plain).padding(.horizontal, 16)
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(catalog) { item in
-                        Button { router.tab = .shop } label: { VoucherCard(item: item).frame(width: 148) }
-                            .buttonStyle(.plain)
-                    }
-                }.padding(.horizontal, 16)
-            }
+            VoucherTicker(items: catalog, paused: router.tab != .home || router.screen != nil) { _ in router.tab = .shop }
         }
     }
 
@@ -263,9 +256,9 @@ struct HomeView: View {
         else if a.attendanceEnabled { rows.append(("calendar", "출석체크 · 연속 \(a.attendanceStreak)일", "오늘 출석하면 +\(a.attendancePoints)P", "받기", true, { Task { await store.attendance() } })) }
         else { rows.append(("calendar", "출석체크", "곧 열려요", "오픈 전", false, {})) }
         // 광고
-        if !a.adsEnabled { rows.append(("tv", "광고 보고 적립", "짧은 광고 보고 포인트 받기", "오픈 전", false, {})) }
+        if !a.adsEnabled { rows.append(("tv", "광고 보고 적립", "오늘의 추가 적립 받기", "오픈 전", false, {})) }
         else if a.adCount >= a.adDailyLimit { rows.append(("tv", "광고 보고 적립 (\(a.adCount)/\(a.adDailyLimit))", "오늘 광고 적립 완료", "완료", false, {})) }
-        else { rows.append(("tv", "광고 보고 적립 (\(a.adCount)/\(a.adDailyLimit))", "짧은 광고 보고 +\(a.adPoints)P", "보기", true, { Task { await store.watchAd() } })) }
+        else { rows.append(("tv", "광고 보고 적립 (\(a.adCount)/\(a.adDailyLimit))", "오늘의 추가 적립 +\(a.adPoints)P", "보기", true, { Task { await store.watchAd() } })) }
         // 룰렛
         if !a.rouletteEnabled { rows.append(("ferris", "행운룰렛 · 하루 1회", "룰렛 돌리고 포인트 받기", "오픈 전", false, {})) }
         else if a.rouletteSpun { rows.append(("ferris", "행운룰렛 · 하루 1회", "오늘 \(a.rouletteAmount.formatted())P 당첨!", "완료", false, {})) }
