@@ -179,6 +179,11 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
     private func handle(activity a: CMMotionActivity) {
         let driving = a.automotive && a.confidence != .low
         if driving {
+            // 차를 등록했으면 그 차와 연결된 주행만 기록 (버스·지하철·택시 적립 방지)
+            if !tracking, defaults.string(forKey: "car_uid") != nil {
+                checkCarRoute()
+                return
+            }
             notDrivingSince = nil
             defaults.removeObject(forKey: "disconnected_at")
             if !tracking { beginTrip() }

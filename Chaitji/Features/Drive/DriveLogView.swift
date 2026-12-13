@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 주행기록 탭 — 안드로이드 차있지 DriveLogScreen 과 같은 구성
-/// 다크 헤더(이번 주 km + 7일 막대) → 이번 달 요약 카드 → 운전 등급표 → 최근 주행 30개 (받을 수 있는 주행은 받기 버튼)
+/// 내 차 탭 — 안드로이드 차있지 DriveLogScreen + MyCarPanel 과 같은 구성
+/// 다크 헤더(이번 주 km + 7일 막대) → 이번 달 요약 → 등록한 내 차 → 받을 주행 포인트 → 최근 주행 → 운전 등급표
 struct DriveLogView: View {
     @EnvironmentObject var session: SessionStore
     @EnvironmentObject var router: AppRouter
@@ -25,9 +25,10 @@ struct DriveLogView: View {
                 header
                 summary.padding(.horizontal, 16).padding(.top, -36)
                 VStack(alignment: .leading, spacing: 0) {
-                    gradeCard.padding(.top, 18)
+                    MyCarPanel().padding(.top, 18)
                     Text("최근 주행").font(.pd(19, .heavy)).foregroundStyle(Brand.text).padding(.leading, 4).padding(.top, 22).padding(.bottom, 10)
                     list
+                    gradeCard.padding(.top, 22)
                     Text("1km 이상, 5분 이상 달린 주행만 기록돼요. 주행이 끝나고 24시간 안에 받지 않은 포인트는 사라져요.")
                         .font(.pd(12)).foregroundStyle(Brand.muted).lineSpacing(3).padding(.horizontal, 4).padding(.top, 14)
                 }
@@ -36,8 +37,8 @@ struct DriveLogView: View {
         }
         .background { VStack(spacing: 0) { Brand.dark.frame(height: 300); Brand.page }.ignoresSafeArea() }
         .refreshable { await reload() }
-        .task(id: "\(session.user?.uid ?? "")-\(router.tab == .drive)") { if router.tab == .drive { await reload() } }
-        .onChange(of: store.tripPopup == nil) { closed in if closed && router.tab == .drive { Task { await reload() } } }
+        .task(id: "\(session.user?.uid ?? "")-\(router.tab == .car)") { if router.tab == .car { await reload() } }
+        .onChange(of: store.tripPopup == nil) { closed in if closed && router.tab == .car { Task { await reload() } } }
     }
 
     private func reload() async {
@@ -60,7 +61,7 @@ struct DriveLogView: View {
             : drive.ready ? "🔵 주행 적립 켜짐" : "내 차 연결하기 ›"
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("주행기록").font(.pd(24, .heavy)).foregroundStyle(.white)
+                Text("내 차").font(.pd(24, .heavy)).foregroundStyle(.white)
                 Spacer()
                 Button { Task { await reload() } } label: {
                     Text("새로고침").font(.pd(13, .bold)).foregroundStyle(Color(hex: 0x9AA3AF)).padding(10)
@@ -244,5 +245,93 @@ struct GradeChip: View {
         Text(text).font(.pd(size, .heavy)).foregroundStyle(Color(hex: colors.0))
             .padding(.horizontal, size > 12 ? 9 : 6).padding(.vertical, size > 12 ? 4 : 2)
             .background(RoundedRectangle(cornerRadius: size > 12 ? 8 : 6).fill(Color(hex: colors.1)))
+    }
+}
+
+/// 내 차 탭 위쪽: 등록한 차(연결 상태·연결·차량 변경·주행 적립 설정)와 받을 주행 포인트 카드 (안드로이드 MyCarPanel)
+struct MyCarPanel: View {
+    @EnvironmentObject var session: SessionStore
+    @EnvironmentObject var router: AppRouter
+    @ObservedObject private var store = RewardsStore.shared
+    @ObservedObject private var drive = DriveTracker.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            carCard
+            tripCard
+        }
+    }
+
+    private var carCard: some View {
+        let name = drive.carName
+        let status: (String, Color, Color) = name == nil
+            ? ("차 블루투스를 등록하면 주행이 자동으로 기록돼요", Brand.muted, Color(hex: 0xF0F2F5))
+            : drive.carConnected || drive.tracking
+                ? ("🔵 블루투스 연결됨 · 주행 기록 중", Color(hex: 0x1E5BD8), Color(hex: 0xE8F0FF))
+                : ("⚪ 연결 대기 중 · 타면 자동 기록", Color(hex: 0x5B6574), Color(hex: 0xF0F2F5))
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                Emo("car", 36).frame(width: 56, height: 56).box(Brand.softYellow, 18)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name == nil ? "내 차" : "등록한 내 차").font(.pd(12.5)).foregroundStyle(Brand.muted)
+                    Text(name ?? "아직 등록한 차가 없어요").font(.pd(18, .bold)).foregroundStyle(Brand.text).lineLimit(1)
+                    Text(status.0).font(.pd(12, .bold)).foregroundStyle(status.1)
+                        .padding(.horizontal, 8).padding(.vertical, 3).box(status.2, 8).padding(.top, 4)
+                }
+                Spacer(minLength: 0)
+            }
+            if name == nil {
+                button("내 차 등록하기", primary: true) { connect() }
+            } else {
+                HStack(spacing: 8) {
+                    button(drive.carConnected ? "연결 정보" : "블루투스 연결", primary: true) { connect() }
+                    button("차량 변경", primary: false) { connect() }
+                    button("주행 적립 설정", primary: false) { if session.requireLogin() { router.showDriveSettings = true } }
+                }
+            }
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).box(.white, 20)
+    }
+
+    private func button(_ title: String, primary: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.pd(14, .bold)).foregroundStyle(Brand.text).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: 46).box(primary ? Brand.yellow : Color(hex: 0xF0F2F5), 12)
+        }.buttonStyle(.plain)
+    }
+
+    private func connect() {
+        guard session.requireLogin() else { return }
+        if !drive.isEnabled { drive.isEnabled = true }
+        if !drive.hasAlways { router.showLocationGuide = true } else { router.showCarConnect = true }
+    }
+
+    @ViewBuilder private var tripCard: some View {
+        let trips = store.account.drivingEnabled ? store.account.pendingTrips : []
+        if let trip = trips.first {
+            Text("받을 주행 포인트").font(.pd(19, .heavy)).foregroundStyle(Brand.text).padding(.leading, 4).padding(.top, 22).padding(.bottom, 10)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("받을 수 있어요").font(.pd(12, .bold)).foregroundStyle(Color(hex: 0x8A6400))
+                    .padding(.horizontal, 8).padding(.vertical, 4).box(Color(hex: 0xFFF1B8), 8)
+                Text("🚗 \(String(format: "%.1f", trip.km).replacingOccurrences(of: ".0", with: ""))km 주행 완료!")
+                    .font(.pd(20, .bold)).foregroundStyle(Brand.text).padding(.top, 10)
+                Text(detail(trip, more: trips.count - 1)).font(.pd(13)).foregroundStyle(Brand.muted).padding(.top, 4)
+                YellowButton(title: "\(trip.points.formatted())P 받기", enabled: !store.busy.contains("trip-\(trip.id)")) {
+                    withAnimation { store.tripPopup = trip }
+                }.padding(.top, 14)
+            }
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .box(.white, 20, stroke: Brand.yellow, width: 2)
+        }
+    }
+
+    private func detail(_ t: PendingTrip, more: Int) -> String {
+        let f = DateFormatter(); f.dateFormat = "HH:mm"; f.timeZone = TimeZone(identifier: "Asia/Seoul")
+        let start = t.endedAt.addingTimeInterval(-Double(t.durationSec))
+        var parts = ["\(f.string(from: start)) ~ \(f.string(from: t.endedAt))"]
+        if t.grade > 0 { parts.append("\(t.grade)등급" + (t.score.map { " \($0)점" } ?? "")) }
+        parts.append("\(max(0, Int(t.expiresAt.timeIntervalSinceNow / 3600)))시간 남음")
+        if more > 0 { parts.append("외 \(more)건") }
+        return parts.joined(separator: " · ")
     }
 }

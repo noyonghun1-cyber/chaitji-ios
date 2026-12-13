@@ -120,7 +120,7 @@ struct ChargeTipArticle: View {
                 if let label = tip.actionLabel, let action = tip.action {
                     YellowButton(title: label) {
                         close()
-                        router.tab = action == .drive ? .drive : .benefits
+                        router.tab = action == .drive ? .car : .home
                     }
                 }
                 Button(action: close) {

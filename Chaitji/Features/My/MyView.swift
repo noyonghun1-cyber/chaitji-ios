@@ -104,7 +104,7 @@ struct MyView: View {
                     Text(session.isLoggedIn ? store.account.balance.pointText : "—").font(.pd(28, .heavy)).foregroundStyle(.white)
                 }
                 Spacer()
-                Button { router.tab = .shop } label: {
+                Button { router.screen = .exchange } label: {
                     Text("교환하기").font(.pd(14, .bold)).foregroundStyle(Brand.dark)
                         .padding(.horizontal, 16).frame(height: 40).background(Capsule().fill(Brand.yellow))
                 }.buttonStyle(.plain)
