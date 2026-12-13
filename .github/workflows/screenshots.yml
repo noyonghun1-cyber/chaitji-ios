@@ -31,15 +31,15 @@ jobs:
           xcrun simctl terminate $UDID com.chaitji.app || true
           grep -iE "validat|metal|texture|assert|fatal|width|height" console.txt | head -20 || true
           tail -5 console.txt || true
-          for t in home drive benefits shop my; do
+          for t in home map car book my; do
             xcrun simctl terminate $UDID com.chaitji.app || true
             xcrun simctl launch $UDID com.chaitji.app -startTab $t -noATT
             sleep 25
             xcrun simctl io $UDID screenshot store-screenshots/$t.png
           done
-          for s in roulette attendance; do
+          for s in roulette attendance steps; do
             xcrun simctl terminate $UDID com.chaitji.app || true
-            xcrun simctl launch $UDID com.chaitji.app -startTab benefits -openScreen $s -noATT
+            xcrun simctl launch $UDID com.chaitji.app -startTab home -openScreen $s -noATT
             sleep 15
             xcrun simctl io $UDID screenshot store-screenshots/screen-$s.png
           done
