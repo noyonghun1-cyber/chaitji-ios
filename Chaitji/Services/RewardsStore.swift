@@ -25,8 +25,9 @@ final class RewardsStore: ObservableObject {
         } catch { toast = error.localizedDescription }
     }
 
-    private func claim(_ key: String, _ work: () async throws -> [String: Any], success: (Int64, [String: Any]) -> String?) async {
-        guard !busy.contains(key) else { return }
+    @discardableResult
+    private func claim(_ key: String, _ work: () async throws -> [String: Any], success: (Int64, [String: Any]) -> String?) async -> [String: Any]? {
+        guard !busy.contains(key) else { return nil }
         busy.insert(key); defer { busy.remove(key) }
         do {
             let d = try await work()
@@ -37,16 +38,39 @@ final class RewardsStore: ObservableObject {
             if d["alreadyClaimed"] as? Bool == true { toast = "이미 받았어요." }
             else { toast = success(amount, d) }
             await load()
-        } catch { toast = error.localizedDescription }
+            return d["alreadyClaimed"] as? Bool == true ? nil : d
+        } catch { toast = error.localizedDescription; return nil }
     }
 
-    func attendance(restore: Bool = false) async {
-        if restore { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 기록을 지킬 수 있어요."; return } }
-        await claim("attendance", { try await api.claimAttendance(restore: restore) }) { amount, d in
+    /// 출석 결과 (출석 화면의 축하 팝업용)
+    struct AttendanceResult { var amount: Int64; var bonus: Int64; var streak: Int; var restored: Bool }
+
+    /// quiet: 출석 화면처럼 축하 팝업을 따로 보여줄 때는 토스트를 띄우지 않음
+    @discardableResult
+    func attendance(restore: Bool = false, quiet: Bool = false) async -> AttendanceResult? {
+        if restore { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 기록을 지킬 수 있어요."; return nil } }
+        guard let d = await claim("attendance", { try await api.claimAttendance(restore: restore) }, success: { amount, d in
+            if quiet { return nil }
             let bonus = (d["bonus"] as? NSNumber)?.int64Value ?? 0
             let streak = (d["streak"] as? NSNumber)?.intValue ?? 0
             return bonus > 0 ? "출석 \(amount)P + 연속 보너스 \(bonus)P! (\(streak)일째)" : "출석 \(amount)P 적립! (\(streak)일째)"
+        }) else { return nil }
+        return AttendanceResult(amount: (d["amount"] as? NSNumber)?.int64Value ?? 0, bonus: (d["bonus"] as? NSNumber)?.int64Value ?? 0,
+                                streak: (d["streak"] as? NSNumber)?.intValue ?? 0, restored: restore)
+    }
+
+    /// 만보기 "한 번에 받기 (AD)": 광고 끝까지 본 뒤 받을 수 있는 단계를 차례로 적립 (차가 한 칸씩 이동)
+    func claimAllTiers(_ tiers: [StepTier], steps: Int) async {
+        guard !tiers.isEmpty else { return }
+        guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 한 번에 받을 수 있어요."; return }
+        var total: Int64 = 0
+        for t in tiers {
+            if let d = await claim("tier-\(t.steps)", { try await api.claimSteps(tier: t.steps, steps: steps) }, success: { _, _ in nil }) {
+                total += (d["amount"] as? NSNumber)?.int64Value ?? 0
+            }
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
         }
+        if total > 0 { toast = "걸음 \(total)P 한 번에 적립!" }
     }
 
     func stepSlot(_ slot: StepSlot, restore: Bool) async {

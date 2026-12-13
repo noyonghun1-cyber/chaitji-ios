@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 홈 — 안드로이드 RewardsDashboard.buildHome 과 같은 구성
-/// 노란 히어로(포인트·진행바·내 차 연결) → 통계 카드 → 포인트 교환소 → 오늘의 적립 미션 → 운전 팁 → 광고 → 지금 인기 상품권
+/// 노란 히어로(포인트·진행바·내 차 연결) → 통계 카드 → 바로가기 8개 → 오늘의 적립 미션 → 내 주변 찾기·내 차 관리 → 광고 → 지금 인기 상품권
 struct HomeView: View {
     @EnvironmentObject var session: SessionStore
     @EnvironmentObject var router: AppRouter
@@ -11,7 +11,6 @@ struct HomeView: View {
     @ObservedObject private var profile = ProfileStore.shared
     @State private var catalog: [CatalogItem] = []
     @State private var catalogNote = "상품권을 불러오는 중이에요"
-    @State private var tip: ChargeTip?
     @State private var toastDismissedTotal: Int64 = -1
     private let goal: Int64 = 5_000
 
@@ -21,22 +20,12 @@ struct HomeView: View {
                 hero
                 stats.padding(.horizontal, 16).padding(.top, -46)
                 VStack(alignment: .leading, spacing: 0) {
-                    exchangeCard.padding(.top, 12)
-                    SectionTitle("오늘의 적립 미션").padding(.top, 22)
+                    BenefitShortcuts().padding(.top, 12)
+                    homeHead("오늘의 ", "적립", " 미션").padding(.top, 26)
                     missions
-                    homeHead("알아두면 ", "돈 되는", " 운전 팁").padding(.top, 26)
-                }
-                .padding(.horizontal, 16)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(ChargeTip.all) { t in
-                            Button { tip = t } label: { ChargeTipCard(tip: t) }.buttonStyle(.plain)
-                        }
-                    }.padding(.horizontal, 16)
-                }
-                VStack(alignment: .leading, spacing: 0) {
+                    HomeCarCard().padding(.top, 26)
                     AdBannerView(label: "스폰서 · AD").padding(.top, 22)
-                    homeHead("지금 ", "인기", " 상품권", more: "전체 ›") { router.tab = .shop }.padding(.top, 22)
+                    homeHead("지금 ", "인기", " 상품권", more: "전체 ›") { if session.requireLogin() { router.screen = .exchange } }.padding(.top, 22)
                 }.padding(.horizontal, 16)
                 vouchers
                     .padding(.bottom, unclaimedTotal > 0 ? 96 : 28)
@@ -46,7 +35,6 @@ struct HomeView: View {
         .overlay(alignment: .bottom) { unclaimedToast }
         .refreshable { await refresh() }
         .task(id: session.user?.uid) { await refresh() }
-        .fullScreenCover(item: $tip) { t in ChargeTipArticle(tip: t) { tip = nil }.environmentObject(router).font(.pd(15)).swipeBack { tip = nil } }
     }
 
     private func refresh() async {
@@ -81,14 +69,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 28).box()
             }.buttonStyle(.plain).padding(.horizontal, 16)
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(catalog) { item in
-                        Button { router.tab = .shop } label: { VoucherCard(item: item).frame(width: 148) }
-                            .buttonStyle(.plain)
-                    }
-                }.padding(.horizontal, 16)
-            }
+            VoucherTicker(items: catalog, paused: router.tab != .home || router.screen != nil) { _ in if session.requireLogin() { router.screen = .exchange } }
         }
     }
 
@@ -118,10 +99,17 @@ struct HomeView: View {
             .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 12)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white).shadow(color: .black.opacity(0.16), radius: 10, y: 4))
             .contentShape(Rectangle())
-            .onTapGesture { router.tab = .benefits }
+            .onTapGesture { openUnclaimed() }
             .accessibilityElement(children: .combine).accessibilityLabel("안 받은 포인트 받으러 가기")
             .padding(.horizontal, 14).padding(.bottom, 12)
         }
+    }
+
+    /// 떠 있는 알림을 누르면 가장 먼저 받을 수 있는 곳으로 (주행 → 출석 → 만보기)
+    private func openUnclaimed() {
+        if let t = store.account.pendingTrips.first { withAnimation { store.tripPopup = t }; return }
+        let parts = store.unclaimedParts(todaySteps: steps.todaySteps).map(\.0)
+        router.screen = parts.contains("출석") && !parts.contains("만보기") && !parts.contains("하루3번") ? .attendance : .steps
     }
 
     // MARK: 노란 히어로
@@ -236,7 +224,7 @@ struct HomeView: View {
 
     // MARK: 포인트 교환소
     private var exchangeCard: some View {
-        Button { router.tab = .shop } label: {
+        Button { router.screen = .exchange } label: {
             HStack(spacing: 14) {
                 Emo("ticket", 34).frame(width: 54, height: 54).box(Brand.yellow, 14)
                 VStack(alignment: .leading, spacing: 3) {
@@ -263,9 +251,9 @@ struct HomeView: View {
         else if a.attendanceEnabled { rows.append(("calendar", "출석체크 · 연속 \(a.attendanceStreak)일", "오늘 출석하면 +\(a.attendancePoints)P", "받기", true, { Task { await store.attendance() } })) }
         else { rows.append(("calendar", "출석체크", "곧 열려요", "오픈 전", false, {})) }
         // 광고
-        if !a.adsEnabled { rows.append(("tv", "광고 보고 적립", "짧은 광고 보고 포인트 받기", "오픈 전", false, {})) }
+        if !a.adsEnabled { rows.append(("tv", "광고 보고 적립", "오늘의 추가 적립 받기", "오픈 전", false, {})) }
         else if a.adCount >= a.adDailyLimit { rows.append(("tv", "광고 보고 적립 (\(a.adCount)/\(a.adDailyLimit))", "오늘 광고 적립 완료", "완료", false, {})) }
-        else { rows.append(("tv", "광고 보고 적립 (\(a.adCount)/\(a.adDailyLimit))", "짧은 광고 보고 +\(a.adPoints)P", "보기", true, { Task { await store.watchAd() } })) }
+        else { rows.append(("tv", "광고 보고 적립 (\(a.adCount)/\(a.adDailyLimit))", "오늘의 추가 적립 +\(a.adPoints)P", "보기", true, { Task { await store.watchAd() } })) }
         // 룰렛
         if !a.rouletteEnabled { rows.append(("ferris", "행운룰렛 · 하루 1회", "룰렛 돌리고 포인트 받기", "오픈 전", false, {})) }
         else if a.rouletteSpun { rows.append(("ferris", "행운룰렛 · 하루 1회", "오늘 \(a.rouletteAmount.formatted())P 당첨!", "완료", false, {})) }

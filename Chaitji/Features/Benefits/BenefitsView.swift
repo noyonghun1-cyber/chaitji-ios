@@ -1,172 +1,20 @@
 import SwiftUI
 
-/// 혜택 탭 — 안드로이드 RewardsDashboard.buildBenefits 와 같은 구성
-/// 다크 헤더(이번 주 주행 막대) → 주행 카드 → 내 포인트 → 8개 바로가기 → 안 받은 포인트 → 인기 상품권
-struct BenefitsView: View {
+/// 홈 8개 바로가기 (안드로이드 차있지: 예전 혜택 탭의 아이콘 그리드가 홈으로 들어옴)
+/// 지금 받을 수 있는 포인트는 아이콘 위 빨간 "+NP"로 보여줘요.
+struct BenefitShortcuts: View {
     @EnvironmentObject var session: SessionStore
     @EnvironmentObject var router: AppRouter
     @ObservedObject private var store = RewardsStore.shared
     @ObservedObject private var drive = DriveTracker.shared
     @ObservedObject private var steps = StepCounter.shared
-    @State private var catalog: Catalog?
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                header
-                VStack(spacing: 14) {
-                    tripCard.padding(.top, -36)
-                    pointsCard
-                    shortcuts
-                    AdBannerView()   // 안 받은 포인트는 바로가기 아이콘 위 "+NP"로 보여줘요
-                    vouchers
-                    Text("포인트는 차있지 앱 안에서만 사용할 수 있어요. 룰렛·이벤트는 차있지이 운영하며 Apple은 후원사가 아니고 관련이 없습니다.")
-                        .font(.pd(11)).foregroundStyle(Brand.muted).padding(.top, 6)
-                }
-                .padding(.horizontal, 16).padding(.bottom, 28)
-            }
-        }
-        .background { VStack(spacing: 0) { Brand.dark.frame(height: 300); Brand.page }.ignoresSafeArea() }
-        .refreshable { await reload() }
-        .task(id: session.user?.uid) { await reload() }
-        .onChange(of: drive.justGrantedAlways) { granted in
-            if granted { store.toast = "위치 '항상 허용' 완료! 이제 운전하면 자동으로 기록돼요."; drive.justGrantedAlways = false }
-        }
-    }
-
-    private func reload() async {
-        guard session.isLoggedIn else { return }
-        steps.start()
-        async let c = try? RewardsAPI().catalog()
-        await store.load()
-        catalog = await c
-    }
-
-    // MARK: 다크 헤더
-    private var header: some View {
-        let week = drive.weekMeters(todayServerMeters: store.account.driveMetersToday)
-        let total = Double(week.reduce(0) { $0 + $1.meters }) / 1000
-        let maxM = max(1, week.map(\.meters).max() ?? 1)
-        let chip = drive.tracking ? "🔵 주행 기록 중" : drive.ready ? "🔵 주행 적립 켜짐" : "내 차 연결하기 ›"
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("혜택").font(.pd(24, .bold)).foregroundStyle(.white)
-                Spacer()
-                Button { router.tab = .shop } label: {
-                    Image(systemName: "magnifyingglass").font(.system(size: 22, weight: .medium)).foregroundStyle(.white).frame(width: 44, height: 44)
-                }.accessibilityLabel("상품권 찾기")
-                Button { if session.requireLogin() { router.screen = .history } } label: {
-                    Text("🔔").font(.system(size: 24)).frame(width: 44, height: 44)
-                }.accessibilityLabel("포인트 내역")
-            }
-            HStack {
-                Text("이번 주 주행").font(.pd(14)).foregroundStyle(Color(hex: 0x9AA3AF))
-                Spacer()
-                Button { connectCar() } label: { Text(chip).font(.pd(14, .bold)).foregroundStyle(Brand.yellow) }
-            }.padding(.top, 18)
-            (Text(String(format: "%.1f", total).replacingOccurrences(of: ".0", with: "")).font(.pd(38, .heavy)).foregroundColor(.white)
-             + Text(" km").font(.pd(19, .heavy)).foregroundColor(Color(hex: 0x9AA3AF)))
-                .padding(.top, 6)
-            HStack(alignment: .bottom, spacing: 10) {
-                ForEach(week, id: \.self) { d in
-                    VStack(spacing: 6) {
-                        Spacer(minLength: 0)
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(d.isToday && d.meters > 0 ? Brand.yellow : Color(hex: 0x3A4352))
-                            .frame(height: d.meters > 0 ? max(10, CGFloat(d.meters) / CGFloat(maxM) * 64) : 6)
-                        Text(d.label).font(.pd(12, d.isToday ? .bold : .regular))
-                            .foregroundStyle(d.isToday ? .white : Color(hex: 0x9AA3AF))
-                    }.frame(maxWidth: .infinity)
-                }
-            }.frame(height: 96).padding(.top, 14)
-        }
-        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 54)
-        .background(Brand.dark)
-    }
+    var body: some View { shortcuts }
 
     private func connectCar() {
         guard session.requireLogin() else { return }
-        if !drive.isEnabled { drive.isEnabled = true }
-        if !drive.hasAlways { router.showLocationGuide = true }
-        else { router.showCarConnect = true }
-    }
-
-    // MARK: 주행 카드 (노란 테두리)
-    private var tripCard: some View {
-        let trips = store.account.pendingTrips
-        return VStack(alignment: .leading, spacing: 0) {
-            if let trip = trips.first {
-                Text("받을 수 있어요").font(.pd(12, .bold)).foregroundStyle(Color(hex: 0x8A6400))
-                    .padding(.horizontal, 8).padding(.vertical, 4).box(Color(hex: 0xFFF1B8), 8)
-                Text("🚗 \(String(format: "%.1f", trip.km).replacingOccurrences(of: ".0", with: ""))km 주행 완료!")
-                    .font(.pd(20, .bold)).foregroundStyle(Brand.text).padding(.top, 10)
-                Text(tripTime(trip) + (trips.count > 1 ? " · 외 \(trips.count - 1)건" : ""))
-                    .font(.pd(13)).foregroundStyle(Brand.muted).padding(.top, 4)
-                YellowButton(title: "\(trip.points)P 받기", enabled: !store.busy.contains("trip-\(trip.id)")) {
-                    withAnimation { store.tripPopup = trip }
-                }.padding(.top, 16)
-            } else {
-                Text(drive.ready ? "주행이 끝나면 여기서 받아요" : "달린 만큼 포인트를 받아요").font(.pd(18, .bold)).foregroundStyle(Brand.text)
-                Text(drive.ready ? "1km 이상 달리면 주행이 끝난 뒤 알려드려요 · 22km당 \(store.account.drivePointsPer22km)P"
-                     : "주행 적립을 켜면 운전할 때마다 22km마다 \(store.account.drivePointsPer22km)P가 쌓여요")
-                    .font(.pd(13)).foregroundStyle(Brand.muted).padding(.top, 4)
-                if drive.tracking {
-                    Text(String(format: "지금 주행 기록 중 · %.1fkm", drive.currentMeters / 1000)).font(.pd(14, .bold)).foregroundStyle(Brand.blue).padding(.top, 10)
-                }
-                if !drive.ready {
-                    LocationStatusChip(status: drive.authStatus).padding(.top, 10)
-                    YellowButton(title: "내 차 연결하기", height: 50) { connectCar() }.padding(.top, 14)
-                }
-            }
-        }
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .box(.white, 20, stroke: Brand.yellow, width: 2)
-        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
-    }
-
-    private func tripTime(_ t: PendingTrip) -> String {
-        let f = DateFormatter(); f.dateFormat = "HH:mm"; f.timeZone = TimeZone(identifier: "Asia/Seoul")
-        let start = t.endedAt.addingTimeInterval(-Double(t.durationSec))
-        let left = max(0, Int(t.expiresAt.timeIntervalSinceNow / 3600))
-        return "\(f.string(from: start)) ~ \(f.string(from: t.endedAt)) · \(left)시간 남음"
-    }
-
-    // MARK: 내 포인트 (다크)
-    private var goal: CatalogItem? {
-        let items = (catalog?.items ?? []).filter { !$0.soldOut }.sorted { $0.points < $1.points }
-        return items.first { $0.points > store.account.balance } ?? items.last
-    }
-
-    private var pointsCard: some View {
-        let bal = store.account.balance
-        let target = goal?.points ?? 5_000
-        let left = max(0, target - bal)
-        let goalName = goal.map { "\($0.brand) \($0.title.replacingOccurrences(of: "모바일상품권 ", with: "").replacingOccurrences(of: "모바일 금액권 ", with: ""))" } ?? "편의점 3,000원권"
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("내 포인트").font(.pd(13)).foregroundStyle(Color(hex: 0x9AA3AF))
-                    (Text(session.isLoggedIn ? bal.formatted() : "—").font(.pd(30, .heavy)).foregroundColor(.white)
-                     + Text("P").font(.pd(30, .heavy)).foregroundColor(Brand.yellow))
-                }
-                Spacer()
-                Button { router.tab = .shop } label: {
-                    Text("교환하기").font(.pd(15, .bold)).foregroundStyle(Brand.dark).padding(.horizontal, 18).frame(height: 44).box(Brand.yellow, 12)
-                }.buttonStyle(.plain)
-            }
-            HStack {
-                Text("\(goalName)까지").font(.pd(13)).foregroundStyle(Color(hex: 0xC9CED6)).lineLimit(1)
-                Spacer()
-                Text(left == 0 ? "지금 교환 가능" : "\(left.formatted())P 남음").font(.pd(13)).foregroundStyle(Color(hex: 0x9AA3AF))
-            }.padding(.top, 18)
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color(hex: 0x2A3240))
-                    Capsule().fill(Brand.yellow).frame(width: g.size.width * min(1, CGFloat(bal) / CGFloat(max(1, target))))
-                }
-            }.frame(height: 8).padding(.top, 10)
-        }
-        .padding(22).box(Brand.dark, 20)
+        if let t = store.account.pendingTrips.first { withAnimation { store.tripPopup = t }; return }
+        router.tab = .car
     }
 
     // MARK: 8개 바로가기
@@ -223,30 +71,6 @@ struct BenefitsView: View {
         return store.unclaimedParts(todaySteps: steps.todaySteps).reduce(into: [:]) { r, p in r[tileOf[p.0] ?? p.0, default: 0] += p.1 }
     }
 
-    // MARK: 인기 상품권
-    private var vouchers: some View {
-        let items = Array((catalog?.items ?? []).filter { !$0.soldOut }.prefix(8))
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                SectionTitle("인기 상품권")
-                Spacer()
-                Button { open(.exchange) } label: { Text("전체 ›").font(.pd(14)).foregroundStyle(Brand.muted) }.padding(.bottom, 10)
-            }.padding(.top, 10)
-            if items.isEmpty {
-                Text(session.isLoggedIn ? "상품을 불러오는 중…" : "로그인하면 교환할 수 있는 상품권을 볼 수 있어요")
-                    .font(.pd(14)).foregroundStyle(Brand.muted).frame(maxWidth: .infinity, minHeight: 80).box()
-                    .onTapGesture { if !session.isLoggedIn { session.showLogin = true } }
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(items) { item in
-                            Button { open(.exchange) } label: { VoucherCard(item: item) }.buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 /// 안드로이드 인기 상품권 카드 (폭 168, 위 118 파스텔 + 이미지/이모지)
