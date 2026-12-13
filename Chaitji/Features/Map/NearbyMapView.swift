@@ -53,7 +53,8 @@ struct NearbyMapView: View {
                     if !model.type.subs.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
-                                ForEach(model.type.subs, id: \.0) { k, label in
+                                ForEach(model.type.subs.map { $0.0 }, id: \.self) { k in
+                                    let label = model.type.subs.first { $0.0 == k }?.1 ?? k
                                     let on = model.sub == k
                                     Button { model.sub = on ? "" : k; Task { await search() } } label: {
                                         Text(label).font(.pd(12.5, .bold)).foregroundStyle(on ? Brand.dark : Color(hex: 0x4B5563))
@@ -214,7 +215,7 @@ struct NearbyPlace: Identifiable, Equatable {
 final class NearbyModel: ObservableObject {
     struct PlaceType: Identifiable { let k, label, ico, path: String; let subs: [(String, String)]; var id: String { k } }
 
-    static let host = "info.xn--1u5bq4b00c.kr"
+    nonisolated static let host = "info.xn--1u5bq4b00c.kr"
     static let seoul = CLLocationCoordinate2D(latitude: 37.5665, longitude: 126.9780)
     static let types: [PlaceType] = [
         PlaceType(k: "gas", label: "주유소", ico: "⛽", path: "/gas/station/", subs: []),
@@ -265,10 +266,8 @@ final class NearbyModel: ObservableObject {
         while true {
             var want: [String] = []
             for y in (cy - r)...(cy + r) { for x in (cx - r)...(cx + r) { let k = "\(y)_\(x)"; if keys.contains(k) && loaded.insert(k).inserted { want.append(k) } } }
-            let arrays = try await withThrowingTaskGroup(of: [Any].self) { g -> [[Any]] in
-                for k in want { g.addTask { try await self.getJSON("/geo/\(t.k)/\(k).json") } }
-                var out: [[Any]] = []; for try await a in g { out.append(a) }; return out
-            }
+            var arrays: [[Any]] = []
+            for k in want { arrays.append(try await getJSON("/geo/\(t.k)/\(k).json")) }
             for arr in arrays {
                 for case let p as [Any] in arr {
                     func s(_ i: Int) -> String { i < p.count ? (p[i] as? String ?? (p[i] as? NSNumber)?.stringValue ?? "") : "" }

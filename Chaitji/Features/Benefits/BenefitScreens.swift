@@ -726,7 +726,7 @@ struct StepsScreen: View {
                 guard !days.isEmpty else { return }
                 let w = size.width, h = size.height
                 let labelH: CGFloat = 24, topH: CGFloat = 22
-                let maxV = max(1000, days.map(\.1).max() ?? 0)
+                let maxV = max(1000, days.map { $0.1 }.max() ?? 0)
                 let slot = w / CGFloat(days.count), barW: CGFloat = 22
                 for (i, d) in days.enumerated() {
                     let today = i == days.count - 1

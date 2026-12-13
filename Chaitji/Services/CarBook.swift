@@ -188,9 +188,8 @@ final class CarBook: ObservableObject {
     // MARK: 알림 (보험 D-30/D-7/D-1, 정기검사 D-90/D-30/D-7, 엔진오일·타이어 교체일 — 오전 10시)
     func scheduleReminders() {
         let center = UNUserNotificationCenter.current()
-        center.getPendingNotificationRequests { reqs in
-            center.removePendingNotificationRequests(withIdentifiers: reqs.map(\.identifier).filter { $0.hasPrefix("carbook-") })
-        }
+        center.removePendingNotificationRequests(withIdentifiers: ["carbook-ins-30", "carbook-ins-7", "carbook-ins-1", "carbook-insp-90",
+                                                                   "carbook-insp-30", "carbook-insp-7", "carbook-oil", "carbook-tire"])
         let s = schedule
         var items: [(String, String, String, String)] = []   // id, date, title, body
         if let end = s.insuranceEnd {

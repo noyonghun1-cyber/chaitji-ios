@@ -109,7 +109,8 @@ struct CarBookView: View {
             Text(note).font(.pd(13)).foregroundStyle(Brand.muted).padding(.top, 6)
             if sum > 0 {
                 VStack(spacing: 0) {
-                    ForEach(totals, id: \.0) { kind, v in
+                    ForEach(totals.map { $0.0 }, id: \.self) { kind in
+                        let v = totals.first { $0.0 == kind }?.1 ?? 0
                         HStack(spacing: 0) {
                             Text("\(kind.emoji) \(kind.label)").font(.pd(13, .bold)).foregroundStyle(Brand.text).frame(width: 104, alignment: .leading)
                             GeometryReader { g in
@@ -383,9 +384,9 @@ private struct EntryEditor: View {
             kind = old?.kind ?? preset ?? .fuel
             if let o = old {
                 date = CarBook.date(o.date) ?? Date(); amount = String(o.amount)
-                liters = o.liters.map(trim) ?? ""; memo = o.memo; oil = o.oil
+                liters = o.liters.map { trim($0) } ?? ""; memo = o.memo; oil = o.oil
             }
-            odo = (old?.odometer ?? book.lastOdometer).map(String.init) ?? ""
+            odo = (old?.odometer ?? book.lastOdometer).map { String($0) } ?? ""
         }
     }
 
@@ -441,7 +442,7 @@ private struct PartEditor: View {
             let s = book.schedule
             let d = isOil ? s.oilDate : s.tireDate
             date = d.flatMap(CarBook.date) ?? Date()
-            km = (isOil ? s.oilKm : s.tireKm).map(String.init) ?? ""
+            km = (isOil ? s.oilKm : s.tireKm).map { String($0) } ?? ""
             every = String(isOil ? s.oilEveryKm : s.tireEveryKm)
             months = String(isOil ? s.oilEveryMonths : s.tireEveryMonths)
         }
