@@ -21,12 +21,12 @@ struct BenefitShortcuts: View {
                 Button { open(.invite) } label: {
                     HStack(spacing: 0) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("친구초대").font(.pd(15, .heavy)).foregroundStyle(Brand.dark)
-                            Text("둘 다 선물상자").font(.pd(11)).foregroundStyle(Color(hex: 0x6B7280)).lineLimit(1)
+                            Text("친구초대").font(.pd(15, .heavy)).foregroundStyle(Brand.dark).lineLimit(1).minimumScaleFactor(0.75)
+                            Text("둘 다 선물").font(.pd(11)).foregroundStyle(Color(hex: 0x6B7280)).lineLimit(1).minimumScaleFactor(0.75)
                         }
                         Spacer(minLength: 0)
-                        Image("ic3d_gift").resizable().scaledToFit().frame(width: 48, height: 48)
-                    }.padding(.leading, 14).padding(.trailing, 10).frame(maxWidth: .infinity, minHeight: 92).box(.white, 16)
+                        Image("ic3d_gift").resizable().scaledToFit().frame(width: 40, height: 40)
+                    }.padding(.leading, 12).padding(.trailing, 6).frame(maxWidth: .infinity, minHeight: 92).box(.white, 16)
                 }.buttonStyle(.plain).accessibilityLabel("친구초대")
             }
         }
