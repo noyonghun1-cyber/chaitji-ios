@@ -1,10 +1,13 @@
 name: App Store screenshots
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      runner: { description: 맥 종류, default: macos-15 }
 permissions:
   contents: write
 jobs:
   shots:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -13,12 +16,12 @@ jobs:
       - name: Build for simulator
         run: |
           xcodebuild -project Chaitji.xcodeproj -scheme Chaitji -configuration Debug \
-            -destination 'platform=iOS Simulator,name=iPhone 16 Pro Max' -derivedDataPath dd \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd \
             -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build | tail -5
       - name: Shoot
         run: |
           set -x
-          UDID=$(xcrun simctl list devices available | grep "iPhone 16 Pro Max" | head -1 | grep -oE '[0-9A-F-]{36}')
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro Max" | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
           xcrun simctl status_bar $UDID override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl location $UDID set 37.4865,126.9816 || true
