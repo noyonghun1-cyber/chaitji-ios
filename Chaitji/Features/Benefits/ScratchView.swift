@@ -195,7 +195,7 @@ private struct ScratchFoil: View {
                 }
                 .onEnded { _ in scratching = false })
             .allowsHitTesting(!revealed)
-            .onChange(of: ready) { _ in open() }
+            .onChange(of: ready) { r in open(r) }   // 옛 iOS는 이 안에서 바뀌기 전 ready 를 볼 수 있어 새 값을 넘겨요
         }
         .accessibilityElement().accessibilityLabel("복권. 두 번 탭하면 긁어요").accessibilityAddTraits(.isButton)
         .accessibilityAction { if !started { started = true; onStart() }; enough = true; open() }
@@ -212,8 +212,8 @@ private struct ScratchFoil: View {
         if !enough, Double(cleared.count) / Double(cols * rows) > 0.55 { enough = true; open() }
     }
 
-    private func open() {
-        guard ready, enough, !revealed else { return }
+    private func open(_ isReady: Bool? = nil) {
+        guard isReady ?? ready, enough, !revealed else { return }
         scratching = false
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation(.spring(response: 0.38, dampingFraction: 0.6)) { revealed = true }
