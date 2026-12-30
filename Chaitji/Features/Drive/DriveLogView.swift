@@ -36,7 +36,9 @@ struct DriveLogView: View {
             }
             .noBounce()
         }
-        .background { VStack(spacing: 0) { Brand.dark.frame(height: 300); Brand.page }.ignoresSafeArea() }
+        .background(Brand.page.ignoresSafeArea())
+        // 스크롤해도 맨 위 상태 표시줄 칸만 색이 남아요 (안드로이드와 같음)
+        .overlay(alignment: .top) { Brand.dark.frame(maxWidth: .infinity).frame(height: 0.5).background(Brand.dark.ignoresSafeArea(edges: .top)) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             if router.tab == .car { Task { await reload() } }
         }

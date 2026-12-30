@@ -42,7 +42,9 @@ struct HomeView: View {
         }
         #endif
         }
-        .background { VStack(spacing: 0) { Brand.yellow.frame(height: 300); Brand.page }.ignoresSafeArea() }
+        .background(Brand.page.ignoresSafeArea())
+        // 스크롤해도 맨 위 상태 표시줄 칸만 색이 남아요 (안드로이드와 같음)
+        .overlay(alignment: .top) { Brand.yellow.frame(maxWidth: .infinity).frame(height: 0.5).background(Brand.yellow.ignoresSafeArea(edges: .top)) }
         .overlay(alignment: .bottom) { unclaimedToast }
         .task(id: session.user?.uid) { await refresh() }
         // 당겨서 새로고침 대신: 홈 탭으로 오거나 앱을 다시 열면 자동으로 새로 불러와요
