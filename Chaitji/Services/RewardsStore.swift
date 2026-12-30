@@ -8,6 +8,8 @@ final class RewardsStore: ObservableObject {
     @Published var loaded = false
     @Published var loading = false
     @Published var toast: String?
+    /// 화면 가운데 안내 팝업 (포인트 충전소 준비 중 등)
+    @Published var notice: RewardPopup?
     @Published var busy: Set<String> = []
     private let api = RewardsAPI()
     private var warmed = false

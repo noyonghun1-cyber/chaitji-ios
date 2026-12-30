@@ -45,7 +45,7 @@ struct HomeCarCard: View {
                         Text("때가 되면 미리 알려드려요").font(.pd(12.5)).foregroundStyle(Brand.muted)
                     }
                     Spacer(minLength: 6)
-                    PillButton(title: "등록", active: true) { router.tab = .book }
+                    bluePill("등록") { router.tab = .book }
                 }
                 .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 16)
                 .contentShape(Rectangle()).onTapGesture { router.tab = .book }
@@ -60,7 +60,7 @@ struct HomeCarCard: View {
                         }
                         Spacer(minLength: 6)
                         if let action = due.action {
-                            PillButton(title: action, active: true) { act(due.key) }
+                            bluePill(action) { act(due.key) }
                         } else if let d = due.days {
                             DdayChip(days: d, plain: true)
                         }
@@ -71,6 +71,13 @@ struct HomeCarCard: View {
             }
         }
         .padding(4).box(.white, 20)
+    }
+
+    private func bluePill(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.pd(13, .bold)).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 8)
+                .background(Capsule().fill(Brand.blue)).fixedSize()
+        }.buttonStyle(.plain)
     }
 
     private func act(_ key: String) {

@@ -74,7 +74,7 @@ private struct ScreenBar<Right: View>: View {
 
 /// 안드로이드 RewardsUi.popup: 제목 → 그림 → 회색 안내 → (노란 버튼) → 회색 버튼
 struct RewardPopup: Identifiable {
-    enum Art { case emo(String), confetti }
+    enum Art { case emo(String), image(String), confetti }
     let id = UUID()
     var title: String
     var art: Art
@@ -96,6 +96,7 @@ struct RewardPopupView: View {
                 Group {
                     switch spec.art {
                     case .emo(let n): Emo(n, 96)
+                    case .image(let n): Image(n).resizable().scaledToFit().frame(width: 96, height: 96)
                     case .confetti: ConfettiArt()
                     }
                 }.frame(width: 140, height: 120).padding(.top, 16).padding(.bottom, 8)

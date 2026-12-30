@@ -46,6 +46,12 @@ jobs:
             sleep 15
             xcrun simctl io $UDID screenshot store-screenshots/screen-$s.png
           done
+          for a in missions cars charge; do
+            xcrun simctl terminate $UDID com.chaitji.app || true
+            xcrun simctl launch $UDID com.chaitji.app -startTab home -homeAt $a -noATT -demo
+            sleep 15
+            xcrun simctl io $UDID screenshot store-screenshots/home-$a.png
+          done
           sips -g pixelWidth -g pixelHeight store-screenshots/*.png
       - name: Crash reports
         if: always()

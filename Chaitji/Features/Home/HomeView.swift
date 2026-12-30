@@ -15,22 +15,32 @@ struct HomeView: View {
     private let goal: Int64 = 5_000
 
     var body: some View {
-        ScrollView {
+        ScrollViewReader { sp in ScrollView {
             VStack(spacing: 0) {
                 hero
-                stats.padding(.horizontal, 16).padding(.top, -46)
+                stats.padding(.horizontal, 16).padding(.top, -44)
                 VStack(alignment: .leading, spacing: 0) {
-                    BenefitShortcuts().padding(.top, 12)
-                    InviteBanner(paused: router.tab != .home || router.screen != nil) { go(.invite) }.padding(.top, 14)
-                    missions.padding(.top, 24)
-                    HomeCarCard().padding(.top, 26)
+                    BenefitShortcuts(openCharge: openCharge).padding(.top, 10)
+                    InviteBanner { go(.invite) }.padding(.top, 14)
+                    missions.padding(.top, 24).id("missions")
+                    HomeCarCard().id("cars").padding(.top, 26)
                     AdBannerView(label: "스폰서 · AD").padding(.top, 22)
-                    homeHead("지금 ", "인기", " 상품권", more: "전체 ›") { if session.requireLogin() { router.screen = .exchange } }.padding(.top, 22)
+                    homeHead("지금 인기 상품권", "", "", more: "전체 ›") { if session.requireLogin() { router.screen = .exchange } }.padding(.top, 22)
                 }.padding(.horizontal, 16)
                 vouchers
                     .padding(.bottom, unclaimedTotal > 0 ? 96 : 28)
             }
             .noBounce()
+        }
+        #if targetEnvironment(simulator)
+        // 화면 확인용: -homeAt missions | cars | charge
+        .task {
+            let args = ProcessInfo.processInfo.arguments
+            guard let i = args.firstIndex(of: "-homeAt"), i + 1 < args.count else { return }
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if args[i + 1] == "charge" { openCharge() } else { sp.scrollTo(args[i + 1], anchor: .top) }
+        }
+        #endif
         }
         .background { VStack(spacing: 0) { Brand.yellow.frame(height: 300); Brand.page }.ignoresSafeArea() }
         .overlay(alignment: .bottom) { unclaimedToast }
@@ -117,48 +127,69 @@ struct HomeView: View {
         router.screen = parts.contains("출석") && !parts.contains("만보기") && !parts.contains("하루3번") ? .attendance : .steps
     }
 
-    // MARK: 노란 히어로
+    // MARK: 노란 히어로: 로고 줄 → 흰 카드 하나에 포인트·진행바·내 차 연결 줄 (안드로이드 homeHero)
     private var hero: some View {
-        let balance: Int64? = session.isLoggedIn && (store.loaded || store.account.balance > 0) ? store.account.balance : nil
+        let balance: Int64? = session.isLoggedIn && (store.loaded || store.account.balance > 0) ? store.account.balance : Self.demoBalance
         let left = max(0, goal - (balance ?? 0))
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                Image("app_logo").resizable().frame(width: 30, height: 30)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                Text("차있지").font(.pd(20, .bold)).foregroundStyle(Brand.dark).padding(.leading, 8)
-                Spacer()
+                HomeLogo(active: router.tab == .home && router.screen == nil).padding(.leading, 2)
+                Spacer(minLength: 0)
                 Button { if session.requireLogin() { router.screen = .history } } label: {
-                    Image(systemName: "bell").font(.system(size: 22, weight: .medium)).foregroundStyle(Brand.dark).frame(width: 44, height: 44)
+                    Image(systemName: "bell").font(.system(size: 21, weight: .medium)).foregroundStyle(Brand.dark).frame(width: 44, height: 44)
                         .overlay(alignment: .topTrailing) { Circle().fill(Brand.red).frame(width: 7, height: 7).offset(x: -11, y: 10) }
                 }.accessibilityLabel("포인트 알림 · 내역")
+                Button { router.tab = .my } label: {
+                    Image(systemName: "person.fill").font(.system(size: 20)).foregroundStyle(Brand.dark).frame(width: 44, height: 44)
+                }.accessibilityLabel("마이")
+            }.padding(.bottom, 6)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name.map { "\($0)님이 모은 포인트" } ?? "차곡차곡 쌓이는 내 포인트")
+                    .font(.pd(12)).foregroundStyle(Color(hex: 0x6B7280)).lineLimit(1)
+                HStack(spacing: 0) {
+                    Button { if session.requireLogin() { router.screen = .history } } label: {
+                        (Text(balance.map { $0.formatted() } ?? "—").font(.pd(26, .heavy)) + Text(" P").font(.pd(balance == nil ? 26 : 16, .heavy)))
+                            .kerning(-0.5).foregroundStyle(Brand.dark).lineLimit(1).minimumScaleFactor(0.7)
+                    }.buttonStyle(.plain).accessibilityHint("포인트 내역 보기")
+                    Image("ic3d_bolt").resizable().scaledToFit().frame(width: 26, height: 26).padding(.leading, 2).accessibilityHidden(true)
+                    Spacer(minLength: 8)
+                    Button { if session.isLoggedIn { router.screen = .history } else { session.showLogin = true } } label: {
+                        Text(session.isLoggedIn ? "포인트 내역 ›" : "로그인하기 ›").font(.pd(12.5, .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Brand.dark)).fixedSize()
+                    }.buttonStyle(.plain)
+                }.padding(.top, 6)
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color(hex: 0xFFF1B8))
+                        Capsule().fill(Brand.yellow).frame(width: g.size.width * min(1, CGFloat(balance ?? 0) / CGFloat(goal)))
+                    }
+                }.frame(height: 8).padding(.top, 16)
+                HStack(spacing: 8) {
+                    Text(balance == nil ? "로그인하고 포인트를 모아보세요" : left == 0 ? "지금 상품권으로 교환할 수 있어요!" : "상품권 교환까지 \(left.formatted())P 남았어요")
+                        .foregroundStyle(Color(hex: 0x374151)).lineLimit(1)
+                        .onTapGesture { if balance == nil { _ = session.requireLogin() } }
+                    Spacer(minLength: 0)
+                    Text("\(min(balance ?? 0, goal).formatted())P / \(goal.formatted())P").foregroundStyle(Color(hex: 0x6B7280)).fixedSize()
+                }.font(.pd(12)).padding(.top, 8)
+                if showCarStrip { carStrip.padding(.top, 14) }
             }
-            Text(name.map { "\($0)님이 모은 포인트" } ?? "차곡차곡 쌓인 내 포인트")
-                .font(.pd(15, .bold)).foregroundStyle(Color(hex: 0x5C4A00)).padding(.top, 8)
-            Button { if session.requireLogin() { router.screen = .history } } label: {
-                HStack(alignment: .center, spacing: 10) {
-                    (Text(balance.map { $0.formatted() } ?? "—").font(.pd(40, .heavy))
-                     + Text(" P").font(.pd(25, .heavy))).kerning(-0.8)
-                        .foregroundStyle(Brand.dark)
-                    Emo("bolt", 34).opacity(0.35).rotationEffect(.degrees(12))
-                }
-            }.buttonStyle(.plain)
-            Text(balance == nil ? "로그인하고 포인트를 모아 보세요" : left == 0 ? "편의점 3,000원권으로 교환할 수 있어요" : "편의점 3,000원권까지 \(left.formatted())P")
-                .font(.pd(15, .bold)).foregroundStyle(Brand.dark).padding(.top, 10).padding(.bottom, 8)
-                .onTapGesture { if balance == nil { session.showLogin = true } }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.black.opacity(0.12))
-                    Capsule().fill(Brand.dark).frame(width: g.size.width * min(1, CGFloat(balance ?? 0) / CGFloat(goal)))
-                }
-            }.frame(height: 10).padding(.trailing, 8)
-            HStack {
-                Text("0P"); Spacer(); Text("\(goal.formatted())P")
-            }.font(.pd(12, .bold)).foregroundStyle(Color(hex: 0x7A6500)).padding(.trailing, 8).padding(.top, 4)
-            carStrip.padding(.top, 10).padding(.trailing, 8)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14).box(.white, 20)
         }
-        .padding(.leading, 22).padding(.trailing, 14).padding(.top, 4).padding(.bottom, 62)
+        .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 58)
         .background(Corners(radius: 28, corners: [.bottomLeft, .bottomRight]).fill(Brand.yellow))
     }
+
+    /// 시뮬레이터 화면 확인용 (-demo)
+    private static var demoBalance: Int64? {
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.arguments.contains("-demo") ? 3_760 : nil
+        #else
+        return nil
+        #endif
+    }
+
+    /// 내 차에 연결돼 있으면 연결 줄은 숨겨요 (받을 포인트가 있거나 기록 중일 때는 보여요)
+    private var showCarStrip: Bool { !store.account.pendingTrips.isEmpty || drive.tracking || !(drive.ready && drive.carConnected) }
 
     private var name: String? {
         let n = profile.displayName(session.user)
@@ -177,17 +208,17 @@ struct HomeView: View {
             if drive.ready { return "내 차를 등록하면 자동으로 쌓여요" }
             return "내 차 연결하고 운전 적립 받기"
         }()
-        let button = !pending.isEmpty ? "받기 ›" : drive.ready ? (drive.carConnected ? "연결됨" : drive.carName == nil ? "등록 ›" : "켜짐 ›") : "연결 ›"
+        let button = !pending.isEmpty ? "받기 ›" : drive.ready ? (drive.carConnected ? "연결됨" : drive.carName == nil ? "등록" : "켜짐") : "연결"
         return Button { connectCar() } label: {
-            HStack(spacing: 10) {
-                Emo("car", 26).frame(width: 40, height: 40).background(Circle().fill(.white))
-                Text(sub).font(.pd(14, .bold)).foregroundStyle(Brand.dark).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 4)
-                Text(button).font(.pd(13, .bold)).foregroundStyle(Brand.yellow)
-                    .padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(Brand.dark))
+            HStack(spacing: 0) {
+                Emo("car", 24)
+                Text(sub).font(.pd(13, .bold)).foregroundStyle(Brand.dark).lineLimit(1).minimumScaleFactor(0.8).padding(.leading, 10).padding(.trailing, 6)
+                Spacer(minLength: 0)
+                Text(button).font(.pd(12.5, .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 7).background(Capsule().fill(Brand.dark)).fixedSize()
             }
-            .padding(6).padding(.leading, 0)
-            .background(Capsule().fill(Color.white.opacity(0.3)))
+            .padding(.leading, 12).padding(.trailing, 10).padding(.vertical, 9).box(Color(hex: 0xF3F4F6), 14)
+            .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("내 차 연결")
     }
 
@@ -207,9 +238,9 @@ struct HomeView: View {
         let streak = session.isLoggedIn && store.loaded ? "\(a.attendanceStreak)일째" : "—"
         return HStack(spacing: 0) {
             stat("car", "오늘 주행", driveText) { connectCar() }
-            Rectangle().fill(Brand.line).frame(width: 1, height: 64)
+            Rectangle().fill(Brand.line).frame(width: 1, height: 52)
             stat("shoe", "걸음", stepText) { if session.requireLogin() { steps.start(); router.screen = .steps } }
-            Rectangle().fill(Brand.line).frame(width: 1, height: 64)
+            Rectangle().fill(Brand.line).frame(width: 1, height: 52)
             stat("calendar", "연속 출석", streak) { if session.requireLogin() { router.screen = .attendance } }
         }
         .padding(.horizontal, 4).padding(.top, 14).padding(.bottom, 12)
@@ -220,9 +251,9 @@ struct HomeView: View {
     private func stat(_ emo: String, _ title: String, _ value: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Emo(emo, 38)
-                Text(title).font(.pd(12)).foregroundStyle(Brand.muted).padding(.top, 2)
-                Text(value).font(.pd(17, .bold)).foregroundStyle(Brand.text).lineLimit(1).minimumScaleFactor(0.7)
+                Emo(emo, 30)
+                Text(title).font(.pd(11)).foregroundStyle(Brand.muted)
+                Text(value).font(.pd(15, .bold)).foregroundStyle(Brand.text).lineLimit(1).minimumScaleFactor(0.7)
             }.frame(maxWidth: .infinity)
         }.buttonStyle(.plain)
     }
@@ -253,6 +284,11 @@ struct HomeView: View {
         }
     }
 
+    /// 포인트 충전소는 아직 준비 중 (안드로이드 openOfferwall과 같은 안내)
+    private func openCharge() {
+        withAnimation { store.notice = RewardPopup(title: "포인트 충전소 준비 중", art: .image("ic3d_coins"), note: "간단한 미션을 하고 포인트를 받는 곳이에요.\n곧 열릴 예정이에요.") }
+    }
+
     private func go(_ s: BenefitScreen) { if session.requireLogin() { router.screen = s } }
 
     private var missions: some View {
@@ -262,29 +298,30 @@ struct HomeView: View {
         let attendance: Mission = !session.isLoggedIn
             ? .init(icon: "ic_emo_calendar", small: "로그인하고 받아요", title: "출석체크", button: "로그인", active: true) { session.showLogin = true }
             : a.claimed ? .init(icon: "ic_emo_calendar", small: "연속 \(a.attendanceStreak)일째", title: "출석체크", button: "완료", active: false) { go(.attendance) }
-            : .init(icon: "ic_emo_calendar", small: a.attendanceEnabled ? "오늘 출석하면 +\(a.attendancePoints)P" : "매일 한 번", title: "출석체크", button: "출석하기", active: true) { go(.attendance) }
+            : .init(icon: "ic_emo_calendar", small: a.attendanceEnabled ? "오늘 출석하면 +\(a.attendancePoints)P" : "매일 한 번", title: "출석체크", button: "바로가기", active: true) { go(.attendance) }
         func slot(_ small: String, _ button: String, _ on: Bool) -> Mission {
             .init(icon: "ic3d_bolt", small: small + count, title: "하루3번 받기", button: button, active: on) { go(.steps) }
         }
         let slots: Mission
         if all > 0 && done >= all { slots = slot("내일 또 받아요", "완료", false) }
         else if let o = a.stepSlots.first(where: { !$0.claimed && $0.isOpen(now) }) { slots = slot("지금 +\(o.points)P", "받기", true) }
-        else if let n = a.stepSlots.first(where: { !$0.claimed && now < $0.startMinute }) { slots = slot("\(n.startText)부터 받을 수 있어요", "대기", false) }
-        else { slots = slot("아침·점심·저녁", "보기", false) }
+        else if let n = a.stepSlots.first(where: { !$0.claimed && now < $0.startMinute }) { slots = slot("\(n.startText)부터 30분만", "대기", false) }
+        else { slots = slot("아침·점심·저녁", "바로가기", true) }
         let again = a.rouletteBonusEnabled && !a.rouletteBonusSpun, spun = a.rouletteSpun && !again
         let prize = a.roulettePrizes.max() ?? 0
-        let roulette = Mission(icon: "ic3d_roulette", small: prize == 0 ? "하루 1회 무료" : "최대 \(prize.formatted())P", title: "행운룰렛",
-                               button: spun ? "완료" : a.rouletteSpun ? "한 번 더" : "돌리기", active: !spun) { go(.roulette) }
+        let roulette = Mission(icon: "ic3d_roulette", small: prize == 0 ? "하루 1회 무료" : "최대 \(prize.formatted())P", title: "행운룰렛 돌리기",
+                               button: spun ? "완료" : "바로가기", active: !spun) { go(.roulette) }
         let adsDone = a.adsEnabled && a.adCount >= a.adDailyLimit
-        let ads = Mission(icon: "ic3d_tv", small: !a.adsEnabled ? "광고 보고 적립" : adsDone ? "내일 또 받아요" : "오늘 \(a.adDailyLimit - a.adCount)번 남았어요",
-                          title: "광고 보고 포인트 받기", button: adsDone ? "완료" : "받기", active: !adsDone) { if !adsDone, session.requireLogin() { Task { await store.watchAd() } } }
+        let ads = Mission(icon: "ic3d_tv", small: !a.adsEnabled ? "광고 보고 적립" : "오늘 \(a.adCount)/\(a.adDailyLimit)회",
+                          title: "광고 보고 포인트 받기", button: adsDone ? "완료" : "바로가기", active: !adsDone) { if !adsDone, session.requireLogin() { Task { await store.watchAd() } } }
         let left = session.isLoggedIn ? store.scratchTickets : 0
-        let scratch = Mission(icon: "ic3d_scratch", small: left > 0 ? "오늘 \(left)장 남았어요" : "최대 10,000P", title: "복권 긁기", button: left > 0 ? "긁기" : "보기", active: left > 0) { go(.scratch) }
+        let scratch = Mission(icon: "ic3d_scratch", small: left > 0 ? "오늘 \(left)장 남았어요" : "최대 10,000P", title: "복권 긁기", button: "바로가기", active: true) { go(.scratch) }
         return VStack(spacing: 24) {
             group("매일매일 받기", [attendance, slots, roulette, ads, scratch])
             group("미션하고 받기", [
-                .init(icon: "invite_box_friend", small: "친구도 나도 10~1,000P", title: "친구 초대하기", button: "초대하기", active: false) { go(.invite) },
-                .init(icon: "ic3d_store", small: "쇼핑하면 포인트로", title: "쇼핑적립", button: "둘러보기", active: false) { router.screen = .shopping },
+                .init(icon: "invite_box_friend", small: "친구도 나도 10~1,000P", title: "친구 초대하기", button: "바로가기", active: true) { go(.invite) },
+                .init(icon: "ic3d_store", small: "쇼핑하면 포인트로", title: "쇼핑적립", button: "바로가기", active: true) { router.screen = .shopping },
+                .init(icon: "ic3d_coins", small: "미션하고 더 받기", title: "포인트 충전소", button: "바로가기", active: true) { openCharge() },
             ])
         }
     }

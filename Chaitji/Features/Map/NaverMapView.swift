@@ -62,6 +62,9 @@ struct NaverMapView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> NMFMapView {
         let m = NMFMapView(frame: .zero)
+        m.locale = "ko-KR"
+        // 아래 목록 카드가 지도를 20pt 덮어서, 네이버 로고가 가려지지 않게 올려요
+        m.logoAlign = .leftBottom; m.logoMargin = UIEdgeInsets(top: 0, left: 12, bottom: 30, right: 0)
         m.minZoomLevel = 6; m.maxZoomLevel = 19
         m.isTiltGestureEnabled = false; m.isRotateGestureEnabled = false
         m.moveCamera(NMFCameraUpdate(scrollTo: NMGLatLng(lat: NearbyModel.seoul.latitude, lng: NearbyModel.seoul.longitude), zoomTo: 14))

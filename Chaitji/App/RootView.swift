@@ -86,6 +86,7 @@ struct RootView: View {
         .overlay {
             if let trip = rewards.tripPopup { TripClaimPopup(trip: trip, count: rewards.account.pendingTrips.count) }
         }
+        .overlay { if let n = rewards.notice { RewardPopupView(spec: n) { withAnimation { rewards.notice = nil } } } }
         .overlay { if let url = update.storeURL { UpdateDialog(url: url) } }
         .overlay(alignment: .bottom) { ToastView(text: $rewards.toast).padding(.bottom, 64) }
         .overlay { if intro { IntroSplash { withAnimation(.easeOut(duration: 0.26)) { intro = false } }.transition(.opacity) } }
