@@ -1,45 +1,41 @@
 import StoreKit
 import SwiftUI
 
-/// "새 버전이 나왔어요" 안내: 앱스토어에 더 높은 버전이 있으면 새 버전마다 하루 한 번만 보여줘요.
+/// 앱스토어에 더 높은 버전이 있으면 업데이트해야 쓸 수 있어요 ("나중에" 없음). 확인에 실패하면 막지 않아요.
 @MainActor
 final class UpdateCheck: ObservableObject {
     static let shared = UpdateCheck()
     @Published var storeURL: URL?
-    private var version = ""
-    private var checked = false
+    private var lastCheck = Date.distantPast
 
+    /// 앱을 켤 때와 다시 열 때마다 확인 (성공하면 10분 동안은 다시 묻지 않음)
     func check() async {
-        guard !checked, let id = Bundle.main.bundleIdentifier,
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-forceUpdate") { storeURL = URL(string: "https://apps.apple.com/kr/app/id6843444850"); return }
+        #endif
+        guard storeURL == nil, Date().timeIntervalSince(lastCheck) > 600, let id = Bundle.main.bundleIdentifier,
               let mine = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               let url = URL(string: "https://itunes.apple.com/lookup?bundleId=\(id)&country=kr") else { return }
-        checked = true
         var request = URLRequest(url: url, timeoutInterval: 8); request.cachePolicy = .reloadIgnoringLocalCacheData
         guard let (data, _) = try? await URLSession.shared.data(for: request),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let app = (root["results"] as? [[String: Any]])?.first,
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        lastCheck = Date()
+        guard let app = (root["results"] as? [[String: Any]])?.first,
               let latest = app["version"] as? String, let page = (app["trackViewUrl"] as? String).flatMap(URL.init(string:)),
-              latest.compare(mine, options: .numeric) == .orderedDescending,
-              UserDefaults.standard.string(forKey: "update_snoozed") != "\(latest)|\(CarBook.today())" else { return }
-        version = latest
+              latest.compare(mine, options: .numeric) == .orderedDescending else { return }
+        // 이 아이폰에 깔 수 없는 버전이면 막지 않아요
+        if let need = app["minimumOsVersion"] as? String, need.compare(UIDevice.current.systemVersion, options: .numeric) == .orderedDescending { return }
         withAnimation { storeURL = page }
-    }
-
-    func later() {
-        UserDefaults.standard.set("\(version)|\(CarBook.today())", forKey: "update_snoozed")
-        withAnimation { storeURL = nil }
     }
 }
 
 struct UpdateDialog: View {
     let url: URL
     var body: some View {
-        BrandDialog(title: "새 버전이 나왔어요", cancel: "나중에", confirm: "지금 업데이트",
-                    onCancel: { UpdateCheck.shared.later() },
-                    onConfirm: { UIApplication.shared.open(url); UpdateCheck.shared.later() }) {
+        BrandDialog(title: "업데이트가 필요해요", confirm: "지금 업데이트", onConfirm: { UIApplication.shared.open(url) }) {
             VStack(spacing: 14) {
                 Emo("gift", 84)
-                Text("더 안정적이고 편해진 차있지를 이용하려면\n업데이트 후 이용해 주세요.\n포인트와 기록은 그대로 남아 있어요.")
+                Text("새 버전으로 업데이트해야\n차있지를 계속 쓸 수 있어요.\n포인트와 기록은 그대로 남아 있어요.")
                     .font(.pd(14)).foregroundStyle(Brand.muted).multilineTextAlignment(.center).lineSpacing(3)
             }
         }

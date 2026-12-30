@@ -74,7 +74,15 @@ struct RootView: View {
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             await UpdateCheck.shared.check()
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in ReviewAsk.markOpened() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            ReviewAsk.markOpened()
+            if !intro { Task { await UpdateCheck.shared.check() } }
+        }
+        // 업데이트 안내가 열려 있는 다른 화면에 가려지지 않게
+        .onChange(of: update.storeURL) { url in
+            guard url != nil else { return }
+            router.screen = nil; router.showCarConnect = false; router.showDriveSettings = false; session.showLogin = false
+        }
         .sheet(isPresented: $router.showCarConnect) { CarConnectView().environmentObject(router).font(.pd(15)) }
         .sheet(isPresented: $router.showDriveSettings) { VehicleSettingsView().environmentObject(router).font(.pd(15)) }
         .fullScreenCover(item: $router.screen) { s in

@@ -2,12 +2,13 @@ name: App Store screenshots
 on:
   workflow_dispatch:
     inputs:
-      runner: { description: 맥 종류, default: macos-15 }
+      runner: { description: 맥 종류, default: macos-26 }
+      only: { description: '찍을 화면만 (예: home map update), 비우면 전부', default: '' }
 permissions:
   contents: write
 jobs:
   shots:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +22,7 @@ jobs:
       - name: Shoot
         run: |
           set -x
+          ONLY="${{ inputs.only }}"; want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro Max" | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
           xcrun simctl status_bar $UDID override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
@@ -34,19 +36,24 @@ jobs:
           xcrun simctl terminate $UDID com.chaitji.app || true
           grep -iE "validat|metal|texture|assert|fatal|width|height" console.txt | head -20 || true
           tail -5 console.txt || true
-          for t in home map car book my; do
+          for t in home map car book my; do want $t || continue
             xcrun simctl terminate $UDID com.chaitji.app || true
             xcrun simctl launch $UDID com.chaitji.app -startTab $t -noATT
             sleep 25
             xcrun simctl io $UDID screenshot store-screenshots/$t.png
           done
-          for s in roulette attendance steps scratch invite shopping coupons inquiry push; do
+          for s in roulette attendance steps scratch invite shopping coupons inquiry push; do want $s || continue
             xcrun simctl terminate $UDID com.chaitji.app || true
             xcrun simctl launch $UDID com.chaitji.app -startTab home -openScreen $s -noATT -demo
             sleep 15
             xcrun simctl io $UDID screenshot store-screenshots/screen-$s.png
           done
-          for a in missions cars charge; do
+          if want update; then
+            xcrun simctl terminate $UDID com.chaitji.app || true
+            xcrun simctl launch $UDID com.chaitji.app -startTab home -noATT -forceUpdate; sleep 12
+            xcrun simctl io $UDID screenshot store-screenshots/update.png
+          fi
+          for a in missions cars charge; do want $a || continue
             xcrun simctl terminate $UDID com.chaitji.app || true
             xcrun simctl launch $UDID com.chaitji.app -startTab home -homeAt $a -noATT -demo
             sleep 15
