@@ -4,7 +4,7 @@ import SwiftUI
 enum AppTab: Hashable, CaseIterable { case home, map, car, book, my }
 
 /// 혜택 전체 화면들 (홈·혜택 탭 어디서든 열 수 있음)
-enum BenefitScreen: String, Identifiable { case attendance, steps, roulette, exchange, orders, history
+enum BenefitScreen: String, Identifiable { case attendance, steps, roulette, exchange, orders, history, scratch, invite, shopping, coupons, inquiry
     var id: String { rawValue } }
 
 /// 탭 이동 + 혜택 화면 열기 같은 화면 간 이동
@@ -45,6 +45,7 @@ struct RootView: View {
     @EnvironmentObject var session: SessionStore
     @StateObject private var router = AppRouter.shared
     @ObservedObject private var rewards = RewardsStore.shared
+    @ObservedObject private var drive = DriveTracker.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -75,6 +76,14 @@ struct RootView: View {
             if let trip = rewards.tripPopup { TripClaimPopup(trip: trip, count: rewards.account.pendingTrips.count) }
         }
         .overlay(alignment: .bottom) { ToastView(text: $rewards.toast).padding(.bottom, 64) }
+        // 위치를 '항상 허용'으로 바꾸면 바로 차 등록으로 이어져요 (안드로이드와 같은 흐름)
+        .onChange(of: drive.justGrantedAlways) { on in
+            guard on else { return }
+            drive.justGrantedAlways = false
+            guard session.isLoggedIn, drive.isEnabled, drive.carName == nil, router.screen == nil else { return }
+            router.showLocationGuide = false
+            Task { try? await Task.sleep(nanoseconds: 600_000_000); router.showCarConnect = true }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .openTrips)) { _ in
             router.tab = .car
             Task {

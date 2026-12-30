@@ -37,9 +37,9 @@ jobs:
             sleep 25
             xcrun simctl io $UDID screenshot store-screenshots/$t.png
           done
-          for s in roulette attendance steps; do
+          for s in roulette attendance steps scratch invite shopping coupons inquiry; do
             xcrun simctl terminate $UDID com.chaitji.app || true
-            xcrun simctl launch $UDID com.chaitji.app -startTab home -openScreen $s -noATT
+            xcrun simctl launch $UDID com.chaitji.app -startTab home -openScreen $s -noATT -demo
             sleep 15
             xcrun simctl io $UDID screenshot store-screenshots/screen-$s.png
           done
@@ -64,4 +64,6 @@ jobs:
       - name: Commit screenshots
         run: |
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add store-screenshots && git commit -m "Simulator screenshots" && git push
+          git add store-screenshots && git commit -m "Simulator screenshots"
+          # 확인용 화면은 작업 브랜치에 섞지 않고 따로 올려요
+          git push -f origin HEAD:refs/heads/claude/ios-1.0.2-shots

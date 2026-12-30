@@ -14,6 +14,21 @@ final class RewardsStore: ObservableObject {
 
     init() { account.balance = Int64(UserDefaults.standard.integer(forKey: "cached_balance")) }
 
+    /// 복권·상자에서 서버가 알려준 새 잔액
+    func setBalance(_ b: Int64) { account.balance = b; UserDefaults.standard.set(Int(b), forKey: "cached_balance") }
+
+    /// 남은 복권 장수 (홈 미션 줄)
+    @Published var scratchTickets = 0
+    private var scratchCheckedAt = Date.distantPast
+    /// 1분에 한 번만. 초대 링크로 온 회원이면 초대한 친구에게 알리고, 첫 출석 뒤 상자도 받아 둬요.
+    func refreshExtras() async {
+        guard Date().timeIntervalSince(scratchCheckedAt) > 60 else { return }
+        scratchCheckedAt = Date()
+        await InviteCode.announce()
+        if account.claimed, await InviteCode.redeemPending() { toast = "친구가 보낸 선물상자가 왔어요! 홈 > 친구초대에서 열어 보세요." }
+        if let s = try? await api.scratchState() { scratchTickets = s.tickets }
+    }
+
     func load() async {
         loading = true; defer { loading = false }
         do {
@@ -110,7 +125,7 @@ final class RewardsStore: ObservableObject {
         let trips = a.pendingTrips.reduce(Int64(0)) { $0 + $1.points }
         if trips > 0 { parts.append(("주행", trips)) }
         if a.attendanceEnabled && !a.claimed && a.attendanceBrokenStreak == 0 { parts.append(("출석", a.attendancePoints)) }
-        let slots = a.stepSlots.filter { !$0.claimed && a.serverHour >= $0.start && a.serverHour < $0.end }.reduce(Int64(0)) { $0 + $1.points }
+        let slots = a.stepSlots.filter { !$0.claimed && $0.isOpen(StepSlot.nowMinute) }.reduce(Int64(0)) { $0 + $1.points }
         if slots > 0 { parts.append(("하루3번", slots)) }
         return parts
     }

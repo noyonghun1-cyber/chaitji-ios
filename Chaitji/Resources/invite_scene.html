@@ -1,0 +1,125 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;padding:0;background:transparent;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+svg{display:block;width:100%;height:auto}
+.scene{position:relative;background:linear-gradient(#FFC907,#FFE07A)}
+.scene svg{width:100%;height:auto}
+.rays{opacity:0;transition:opacity .5s;transform-box:fill-box;transform-origin:center;animation:turn 26s linear infinite}
+.beam{opacity:0;transition:opacity .3s}
+.c1 .beam{opacity:.35}.c2 .beam{opacity:.65}.open .beam{opacity:1}.open .rays{opacity:1}
+.c1 .lid{transform:translate(0,-4px) rotate(-2deg)}.c2 .lid{transform:translate(-3px,-10px) rotate(-6deg)}
+.seat{cursor:pointer}
+.bob{animation:bob 2.6s ease-in-out infinite}
+.cloud{animation:cloud 17s ease-in-out infinite alternate}
+.hop{animation:hop .85s cubic-bezier(.4,0,.6,1) both}
+.bump{animation:bump .5s .62s ease-out both}
+.pulse{animation:pulse 1.9s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.wheel{transform-box:fill-box;transform-origin:center}
+.roll .car{animation:rollin 1.3s cubic-bezier(.2,.7,.3,1) both}
+.roll .wheel{animation:spin .5s linear 2.4}
+@keyframes rollin{from{transform:translateX(470px)}80%{transform:translateX(-10px)}}
+.drive .car{animation:away 1.7s cubic-bezier(.6,-.12,.8,.5) both}
+.drive .wheel{animation:spin .45s linear infinite}
+.drive .dash{animation:dash .4s linear infinite}
+.wig{animation:wig 1.8s ease-in-out infinite;transform-origin:50% 90%}
+.lid{transition:transform .55s cubic-bezier(.3,1.4,.5,1);transform-box:fill-box;transform-origin:0 100%}
+.coin{opacity:0;transform:translateY(46px) scale(.4);transform-box:fill-box;transform-origin:center;transition:.6s .12s cubic-bezier(.3,1.5,.5,1)}
+.open .lid{transform:translate(-50px,-20px) rotate(-40deg)}
+.open .coin{opacity:1;transform:none}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes land{0%{transform:translateY(-260px) rotate(-10deg)}60%{transform:translateY(10px)}78%{transform:translateY(-9px)}}
+.land{animation:land .9s cubic-bezier(.5,0,.6,1) both}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes cloud{to{transform:translateX(26px)}}
+@keyframes hop{0%{transform:translate(70px,-40px) scale(.9);opacity:0}15%{opacity:1}45%{transform:translate(18px,-104px)}75%{transform:translate(0,7px)}88%{transform:translate(0,-5px)}}
+@keyframes bump{35%{transform:translateY(8px)}70%{transform:translateY(-3px)}}
+@keyframes pulse{50%{transform:scale(1.1)}}
+@keyframes away{12%{transform:translateX(14px)}100%{transform:translateX(-470px)}}
+@keyframes spin{to{transform:rotate(-360deg)}}
+@keyframes dash{to{transform:translateX(60px)}}
+@keyframes wig{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-3deg)}80%{transform:rotate(3deg)}90%{transform:rotate(-2deg)}}
+
+.tap{width:100%;height:100vh;display:flex;align-items:center;justify-content:center}
+.tap svg{width:min(78vw,78vh);height:auto;overflow:visible}
+.shake{animation:shk .38s ease-out}
+@keyframes shk{20%{transform:rotate(-4deg)}40%{transform:rotate(4deg)}60%{transform:rotate(-3deg)}80%{transform:rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div id="root"></div>
+<script>
+const X=[152,197,242,287,332];
+let F=[['','','#3169FA','#5B3420','bob'],['','','#12A266','#20242C','short'],['','','#8A5CF0','#2B2230','bun'],['','','#FF7A45','#8A5A2B','curl']];
+const SETS=[F,[['','','#EF6A9A','#2B2230','bun'],['','','#2F6BEA','#6B3F22','curl'],['','','#F0A500','#20242C','bob'],['','','#0E9C8A','#3A2A20','short']]];
+let st={roll:false,cars:0};
+const total=()=>0, num=n=>n.toLocaleString('ko-KR');
+const hair={
+ bob:c=>[`<path d="M-20 14C-24-14-12-22 1-22S25-12 20 14z" fill="${c}"/>`,`<path d="M-17-3C-15-20 16-22 18-2 8-4 2-9-1-13-4-8-10-4-17-3z" fill="${c}"/>`],
+ short:c=>['',`<path d="M-17-2C-20-20-6-23 3-21 16-20 20-10 17 3L13-6C5-6-4-8-8-12-10-8-13-5-17-2z" fill="${c}"/>`],
+ bun:c=>[`<circle cx="10" cy="-20" r="8.500" fill="${c}"/>`,`<path d="M-17-3C-17-21 17-23 18 2L14-6C4-6-6-9-9-13-11-8-14-5-17-3z" fill="${c}"/>`],
+ curl:c=>['',`<g fill="${c}"><circle cx="-11" cy="-11" r="7.500"/><circle cx="-3" cy="-16" r="8"/><circle cx="7" cy="-15" r="8"/><circle cx="14" cy="-8" r="7.500"/><circle cx="16" cy="0" r="5"/></g>`],
+ cap:()=>['<path d="M4-8C18-12 21 0 17 9z" fill="#20242C"/>','<path d="M-17-4C-17-24 17-24 18-3z" fill="#fff"/><path d="M-14-7l-15 3c-3 1-2 4 1 4h15z" fill="#E3E7EE"/>']};
+const person=(shirt,hc,kind)=>{const [b,f]=hair[kind](hc);return `${b}<path d="M-19 44C-20 26-12 17 1 17S21 26 20 44z" fill="${shirt}"/><circle r="17" fill="#FFD9B8"/><path d="M6-15.900A17 17 0 0 1 6 15.900 22 22 0 0 0 6-15.900z" fill="#F2BE95"/><g fill="#20242C"><circle cx="-8" cy="1" r="2.200"/><circle cx="3" cy="1" r="2.200"/></g><path d="M-7 6.500Q-3 11 2 6.500" fill="none" stroke="#20242C" stroke-width="2" stroke-linecap="round"/><circle cx="-12" cy="6" r="2.600" fill="#FF9C8A" opacity=".7"/><circle cx="8" cy="6" r="2.600" fill="#FF9C8A" opacity=".7"/>${f}`};
+const wheel=x=>`<g transform="translate(${x} 212)"><circle r="25" fill="#1B222C"/><g class="wheel"><circle r="16" fill="#8C95A3"/><circle r="14" fill="#EEF1F5"/><path d="M0-12V12M-12 0H12M-8.500-8.500L8.500 8.500M8.500-8.500L-8.500 8.500" stroke="#9AA3B1" stroke-width="2.600"/><circle r="4.500" fill="#5D6677"/></g></g>`;
+const T={red:['빨강','#FF7B80','#EF4452','#B51E30','#FFD84A','#E9A800'],blue:['파랑','#7FA4FF','#3169FA','#1B3FB0','#FFF1C0','#E3C568'],violet:['보라','#C3A0FF','#8A5CF0','#5A31B8','#FFB3C7','#EE7F9E']};
+let uid=0;
+const giftArt=(k='red',o={})=>{const [,a,b,c,p,q]=T[k],g='g'+(++uid);
+ const pat={red:'<g fill="#fff" opacity=".3"><circle cx="-38" cy="16" r="4"/><circle cx="-36" cy="40" r="4"/><circle cx="4" cy="24" r="4"/><circle cx="10" cy="46" r="4"/></g>',blue:'<path d="M-50 14L24 22M-50 30L24 39M-50 45L24 55" stroke="#fff" stroke-width="4" opacity=".24"/>',violet:'<g fill="#fff" opacity=".34"><path d="M-38 10l2.200 5 5 2.200-5 2.200-2.200 5-2.200-5-5-2.200 5-2.200z"/><path d="M6 20l2.200 5 5 2.200-5 2.200-2.200 5-2.200-5-5-2.200 5-2.200z"/><path d="M-34 36l2 4.500 4.500 2-4.500 2-2 4.500-2-4.500-4.500-2 4.500-2z"/></g>'}[k];
+ return `<defs><linearGradient id="${g}f" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="${a}"/><stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient><linearGradient id="${g}s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient><linearGradient id="${g}r" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${p}"/><stop offset="1" stop-color="${q}"/></linearGradient><linearGradient id="${g}b" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#FFF6CF"/><stop offset="1" stop-color="#FFE27A" stop-opacity="0"/></linearGradient><radialGradient id="${g}c" cx=".35" cy=".3" r=".8"><stop stop-color="#FFF0A8"/><stop offset=".5" stop-color="#FFC907"/><stop offset="1" stop-color="#E59E00"/></radialGradient></defs>
+ ${o.live?`<g transform="translate(0 -30)"><g class="rays" fill="#FFE27A">${[...Array(10)].map((_,i)=>`<path d="M0 0L-9-150H9z" opacity=".22" transform="rotate(${i*36})"/>`).join('')}</g></g>`:''}
+ <ellipse cx="4" cy="62" rx="68" ry="9" fill="#0E131A" opacity=".24"/>
+ <path d="M-50 0L-20-12 52-4 24 8z" fill="${c}"/><path d="M-42 0L-18-9 44-3 22 5z" fill="#FFE27A" class="beam"/>
+ ${o.live?`<path class="beam" d="M-46 1L-92-112H86L48-3 24 8z" fill="url(#${g}b)" opacity=".5"/><g class="coin"><circle cx="0" cy="-54" r="33" fill="#B87900"/><circle cx="0" cy="-57" r="33" fill="url(#${g}c)"/><circle cx="0" cy="-57" r="25.500" fill="none" stroke="#B87900" stroke-opacity=".45" stroke-width="2.500"/><path d="M-6-42V-71H2.500a8.500 8.500 0 0 1 0 17H-6" fill="none" stroke="#141B24" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/></g>`:''}
+ <path d="M-50 0L24 8V66Q24 67 22 66.700L-47 56Q-50 55.500-50 52z" fill="url(#${g}f)"/>${pat}
+ <path d="M24 8L52-4V48Q52 51 49 52.500L24 66z" fill="url(#${g}s)"/>
+ <path d="M-22 3L-5 5V62.500L-22 60z" fill="url(#${g}r)"/><path d="M35 3.500L43 0V56L35 60z" fill="${q}"/>
+ <path d="M-50 0L24 8 52-4V3L24 16-50 8z" fill="#0E131A" opacity=".16"/>
+ <g class="lid"><path d="M-57-13L-22-28 60-19 27-4z" fill="${a}"/><path d="M-57-13L27-4V13L-54 3.500Q-57 3-57 0z" fill="url(#${g}f)"/><path d="M27-4L60-19V-5Q60-2 57-.500L27 13z" fill="url(#${g}s)"/><path d="M-25-9.500L-6-7.500 29-22.500 13-24.200z" fill="${p}"/><path d="M-25-9.500L-6-7.500V9.200L-25 7z" fill="url(#${g}r)"/><path d="M-14-25L4-23 47-12.500 36-8z" fill="${q}"/><path d="M36-8L47-13V3.800L36 9z" fill="${q}"/>
+ <g stroke="${q}" stroke-width="1.200" stroke-linejoin="round"><path d="M4-20C-14-52-46-46-38-28-34-19-12-17 4-20z" fill="url(#${g}r)"/><path d="M4-20C16-54 50-50 44-30 41-20 20-17 4-20z" fill="url(#${g}r)"/></g><path d="M-3-22C-14-38-30-38-29-30-28-24-14-22-3-22zM11-23C18-38 35-39 35-31 34-25 22-23 11-23z" fill="${q}" opacity=".75"/><path d="M-5-27Q4-32 13-27 16-20 12-14 4-10-4-14-8-20-5-27z" fill="${p}"/></g>`};
+const box=(k,s,o)=>`<svg ${s?`width="${s}" height="${s}"`:''} viewBox="-72 -62 144 138" aria-hidden="true">${giftArt(k,o)}</svg>`;
+const miniGift=s=>box('red',s);
+
+function scene(n,hop,done,late){
+ const seats=X.map((x,i)=>{
+  const back=`<path d="M${x+2} 162V128q0-13 13-13t13 13v34z" fill="url(#cs)"/><path d="M${x+7} 158V130q0-8 8-8" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2.500" stroke-linecap="round"/>`;
+  if(i===0)return back+`<g transform="translate(${x} 130)">${person('#FFC907','','cap')}</g>`;
+  if(i<=n)return back+`<g transform="translate(${x} 130)"><g class="${hop&&i===n?'hop':''}">${person(...F[i-1].slice(2))}</g></g>`;
+  if(late&&i===n+1)return back+`<g transform="translate(${x} 130)"><g opacity=".55">${person(...F[i-1].slice(2))}</g><g class="pulse"><circle cx="14" cy="-22" r="10" fill="#3169FA" stroke="#fff" stroke-width="2"/><path d="M14-27v5.500M14-17.500v.2" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/></g></g>`;
+  return back+`<g class="seat" data-invite transform="translate(${x} 130)"><g class="${i===n+1?'pulse':''}"><circle r="17" fill="#fff" fill-opacity="${i===n+1?1:.78}" stroke="#141B24" stroke-width="2.200" stroke-dasharray="5 4.700"/><path d="M-6 0H6M0-6V6" stroke="#141B24" stroke-width="2.800" stroke-linecap="round"/></g></g>`}).join('');
+ const car=`<defs><linearGradient id="cb" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FF5A55"/><stop offset=".45" stop-color="#E5252A"/><stop offset="1" stop-color="#C4161C"/></linearGradient><linearGradient id="cs" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#B92A2E"/><stop offset="1" stop-color="#6E0E12"/></linearGradient><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F2FBFF"/><stop offset="1" stop-color="#A9DAF7"/></linearGradient></defs><g class="car"><g class="${hop?'bump':''}"><g class="bob">
+  <path d="M106 158L130 104Q132 100 137 100" fill="none" stroke="#141B24" stroke-width="5" stroke-linecap="round"/><path d="M110 156L131 108V156z" fill="url(#cg)" opacity=".9"/>
+  ${seats}
+  <path d="M126 160L137 142" stroke="#141B24" stroke-width="5" stroke-linecap="round"/>
+  <path d="M20 194C16 174 28 164 54 160L112 152H352C368 152 375 166 375 188V204Q375 214 364 214H32Q21 214 20 194z" fill="url(#cb)"/><path d="M30 184C70 176 330 172 374 180V188C330 180 80 184 21 192z" fill="#fff" opacity=".2"/>
+  <path d="M19 190H375V204Q375 214 364 214H32Q20 214 19 190z" fill="#B9161C"/>
+  <path d="M58 163L114 155H350" fill="none" stroke="#FF7C74" stroke-width="3" stroke-linecap="round"/>
+  <path d="M174 157V206M264 157V206" stroke="#B9161C" stroke-width="2.200"/><path d="M186 168h15M276 168h15" stroke="#8E0E13" stroke-width="4.500" stroke-linecap="round"/>
+  <path d="M26 176C32 169 41 166 53 165L49 178H25z" fill="#FFF6CF"/><path d="M375 178H362q-6-8 1-12 9 2 12 12z" fill="#FFB3A8"/>
+  <rect x="12" y="198" width="34" height="8" rx="4" fill="#DDE2EA"/><rect x="352" y="198" width="30" height="8" rx="4" fill="#DDE2EA"/>
+  <text x="219" y="192" text-anchor="middle" font-size="19" font-weight="800" fill="#fff" letter-spacing="-.5">차있지</text>
+  <path d="M57 214a32 32 0 0 1 64 0zM281 214a32 32 0 0 1 64 0z" fill="#5E0D10"/></g></g>${wheel(89)}${wheel(313)}</g>`;
+ return `<div class="scene ${st.roll?'roll':''}" id="scene"><div class="hud"><p class="count sumup">받은 포인트 <b>${num(total())}P</b></p>${st.cars?`<p class="count cars">채운 차 <b>${st.cars}대</b></p>`:''}</div><svg viewBox="0 38 390 236" role="img" aria-label="${done?'차가 떠난 길 위의 큰 선물':`빈자리 4개 중 ${n}개에 친구가 탄 자동차`}">
+  <circle cx="322" cy="52" r="46" fill="#FFF1C0" opacity=".3"/><circle cx="322" cy="52" r="34" fill="#FFF1C0" opacity=".45"/><circle cx="322" cy="52" r="24" fill="#FFF8DD"/>
+  <g class="cloud" fill="#fff"><path transform="translate(-8 30)" d="M226 44a10 10 0 0 1 3-19 14 14 0 0 1 26-2 11 11 0 0 1 11 21z" opacity=".8"/></g>
+  <g fill="#F5B700"><rect x="8" y="118" width="44" height="118" rx="7"/><rect x="60" y="88" width="34" height="148" rx="7"/><rect x="152" y="104" width="50" height="132" rx="7"/><rect x="262" y="92" width="38" height="144" rx="7"/><rect x="308" y="124" width="52" height="112" rx="7"/></g>
+  <g fill="#FFDC5C">${[[16,130],[32,130],[16,148],[32,148],[68,102],[80,102],[68,120],[80,120],[162,118],[178,118],[270,106],[284,106],[270,124],[318,138],[334,138]].map(([x,y])=>`<rect x="${x}" y="${y}" width="8" height="10" rx="2"/>`).join('')}</g><path d="M0 212C60 192 130 206 196 200S330 190 390 208V240H0z" fill="#EDA900"/>
+  <rect y="228" width="390" height="54" fill="#2A323E"/><g class="dash" fill="#FFC907">${[-60,0,60,120,180,240,300,360].map(x=>`<rect x="${x+10}" y="248" width="34" height="5" rx="2.500"/>`).join('')}</g>
+  ${done?`<g transform="translate(195 158) scale(1.25)"><g class="hop">${giftArt('violet')}</g></g>`:`<ellipse cx="200" cy="237" rx="182" ry="6" fill="#0E131A" class="car" opacity=".55"/>`+car}
+ </svg></div>`}
+
+
+
+// 앱에서 부른다: 차 장면 (n 탄 친구, hop 방금 탐, late 출석 전 있음, done 만석 출발 뒤)
+function showScene(n,hop,late,done,cars,roll){
+  st.roll=!!roll; F=SETS[(cars||0)%2];
+  let h=scene(n,hop,done,late).replace(/<div class="hud">[\s\S]*?<\/div>/,'');
+  document.getElementById('root').innerHTML=h;
+}
+function drive(){const s=document.getElementById('scene');if(s)s.classList.add('drive');}
+// 상자 여는 화면: kind red|blue|violet, step 0~3
+function showBox(kind,step){
+  const cls=['','c1','c2','open'][step];
+  document.getElementById('root').innerHTML=`<div class="tap ${cls}" id="tap"><svg viewBox="-100 -112 200 188"><g class="${step?'':'land'}"><g id="shake">${giftArt(kind,{live:1})}</g></g></svg></div>`;
+  document.getElementById('tap').onclick=()=>{ if(window.App) App.tap(); };
+}
+function setStep(step){const t=document.getElementById('tap');if(!t)return;t.classList.remove('c1','c2','open');if(step)t.classList.add(['','c1','c2','open'][step]);
+  const g=document.getElementById('shake');if(g&&step<3){g.classList.remove('shake');void g.getBBox();g.classList.add('shake');}}
+</script></body></html>

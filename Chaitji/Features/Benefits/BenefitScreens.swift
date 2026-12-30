@@ -15,6 +15,11 @@ struct BenefitScreenView: View {
             case .exchange: ExchangeView()
             case .orders: OrdersLoader()
             case .history: HistoryView(entries: store.account.entries)
+            case .scratch: ScratchView()
+            case .invite: InviteView()
+            case .shopping: ShoppingView()
+            case .coupons: DealsView()
+            case .inquiry: InquiryView()
             }
         }
         .overlay(alignment: .bottom) { ToastView(text: $store.toast).padding(.bottom, 40) }
@@ -466,14 +471,14 @@ struct StepsScreen: View {
     }
 
     private func slotCard(_ a: RewardAccount) -> some View {
-        let hour = Calendar.seoul.component(.hour, from: Date())
+        let now = StepSlot.nowMinute
         return card {
             Text("하루 \(a.stepSlots.count)번 받아요").font(.pd(17, .bold)).foregroundStyle(RU.ink)
             Text("최대 \(a.stepSlots.reduce(Int64(0)) { $0 + $1.points }.formatted())P").font(.pd(13)).foregroundStyle(RU.muted)
                 .padding(.top, 6).padding(.bottom, 16)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(a.stepSlots) { slot in
-                    let state: Coin.State = slot.claimed ? .done : (hour >= slot.start && hour < slot.end) ? .ready : hour >= slot.end ? .missed : .locked
+                    let state: Coin.State = slot.claimed ? .done : slot.isOpen(now) ? .ready : now >= slot.endMinute ? .missed : .locked
                     VStack(spacing: 0) {
                         Text("\(slot.points)P").font(.pd(15, .bold)).foregroundStyle(state == .ready ? RU.ink : Color(hex: 0xA3AAB6))
                         Coin(state: state).frame(width: 58, height: 58).padding(.top, 8).padding(.bottom, 10)
@@ -482,7 +487,7 @@ struct StepsScreen: View {
                             case .done: return ("받음", Color(hex: 0xF0F2F5), RU.offText)
                             case .ready: return ("받기", RU.yellow, RU.ink)
                             case .missed: return ("\(slot.points)P 복구하기", Color(hex: 0xFFE4E6), Color(hex: 0xE5484D))
-                            case .locked: return ("\(slot.start)시 오픈", Color(hex: 0xF0F2F5), RU.offText)
+                            case .locked: return ("\(slot.startText) 오픈", Color(hex: 0xF0F2F5), RU.offText)
                             }
                         }()
                         Button {
@@ -491,7 +496,7 @@ struct StepsScreen: View {
                             case .missed:
                                 withAnimation {
                                     popup = RewardPopup(title: "앗, 시간을 놓쳤어요", art: .emo("calendar"),
-                                                        note: "\(slot.start)~\(slot.end)시 보너스 \(slot.points)P를\n광고를 보면 다시 받을 수 있어요",
+                                                        note: "\(slot.rangeText) 보너스 \(slot.points)P를\n광고를 보면 다시 받을 수 있어요",
                                                         primary: "광고 보고 복구하기", onPrimary: { Task { await store.stepSlot(slot, restore: true) } },
                                                         secondary: "괜찮아요")
                                 }

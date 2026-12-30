@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 홈 — 안드로이드 RewardsDashboard.buildHome 과 같은 구성
-/// 노란 히어로(포인트·진행바·내 차 연결) → 통계 카드 → 바로가기 8개 → 오늘의 적립 미션 → 내 주변 찾기·내 차 관리 → 광고 → 지금 인기 상품권
+/// 노란 히어로(포인트·진행바·내 차 연결) → 통계 카드 → 바로가기 → 친구초대 배너 → 매일매일 받기·미션하고 받기 → 내 주변 찾기·내 차 관리 → 광고 → 지금 인기 상품권
 struct HomeView: View {
     @EnvironmentObject var session: SessionStore
     @EnvironmentObject var router: AppRouter
@@ -21,8 +21,8 @@ struct HomeView: View {
                 stats.padding(.horizontal, 16).padding(.top, -46)
                 VStack(alignment: .leading, spacing: 0) {
                     BenefitShortcuts().padding(.top, 12)
-                    homeHead("오늘의 ", "적립", " 미션").padding(.top, 26)
-                    missions
+                    InviteBanner(paused: router.tab != .home || router.screen != nil) { go(.invite) }.padding(.top, 14)
+                    missions.padding(.top, 24)
                     HomeCarCard().padding(.top, 26)
                     AdBannerView(label: "스폰서 · AD").padding(.top, 22)
                     homeHead("지금 ", "인기", " 상품권", more: "전체 ›") { if session.requireLogin() { router.screen = .exchange } }.padding(.top, 22)
@@ -43,7 +43,7 @@ struct HomeView: View {
     }
 
     private func refresh() async {
-        if session.isLoggedIn { steps.start(); await store.load() }
+        if session.isLoggedIn { steps.start(); await store.load(); Task { await store.refreshExtras() } }
         if session.isLoggedIn {
             if let c = try? await RewardsAPI().catalog() {
                 catalog = Array(c.items.prefix(10))
@@ -227,69 +227,66 @@ struct HomeView: View {
         }.buttonStyle(.plain)
     }
 
-    // MARK: 포인트 교환소
-    private var exchangeCard: some View {
-        Button { router.screen = .exchange } label: {
-            HStack(spacing: 14) {
-                Emo("ticket", 34).frame(width: 54, height: 54).box(Brand.yellow, 14)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("포인트 교환소").font(.pd(12, .bold)).foregroundStyle(Brand.yellow)
-                    Text("편의점·카페 모바일 상품권").font(.pd(17, .bold)).foregroundStyle(.white)
-                    Text("5,000P면 편의점 3,000원권 교환").font(.pd(13)).foregroundStyle(Color(hex: 0x9AA3AF))
+    // MARK: 매일매일 받기 · 미션하고 받기 (안드로이드 renderMissionGroups)
+    private struct Mission: Identifiable { let id = UUID(); let icon, small, title, button: String; let active: Bool; let action: () -> Void }
+
+    private func group(_ title: String, _ rows: [Mission]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.pd(18, .heavy)).foregroundStyle(Brand.dark).padding(.leading, 4)
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                    if i > 0 { Rectangle().fill(Color(hex: 0xEEF0F3)).frame(height: 1) }
+                    Button(action: r.action) {
+                        HStack(spacing: 14) {
+                            Image(r.icon).resizable().scaledToFit().frame(width: 40, height: 40)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(r.small).font(.pd(13)).foregroundStyle(Color(hex: 0x6B7280)).lineLimit(1)
+                                Text(r.title).font(.pd(16, .bold)).foregroundStyle(Brand.dark).lineLimit(1).minimumScaleFactor(0.85)
+                            }
+                            Spacer(minLength: 6)
+                            Text(r.button).font(.pd(13.5, .bold)).foregroundStyle(r.active ? Brand.dark : Color(hex: 0x5B6574))
+                                .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(r.active ? Brand.yellow : Color(hex: 0xF0F2F5)))
+                        }.frame(minHeight: 76).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel("\(r.title), \(r.small), \(r.button)")
                 }
-                Spacer()
-                Text("›").font(.pd(22)).foregroundStyle(Color(hex: 0x9AA3AF))
-            }
-            .padding(.horizontal, 18).padding(.vertical, 18)
-            .box(Brand.dark, 20)
-        }.buttonStyle(.plain)
+            }.padding(.horizontal, 16).padding(.vertical, 4).box()
+        }
     }
 
-    // MARK: 오늘의 적립 미션
-    private var missions: some View {
-        let a = store.account
-        let loggedIn = session.isLoggedIn
-        var rows: [(String, String, String, String, Bool, () -> Void)] = []
-        // 출석
-        if !loggedIn { rows.append(("calendar", "출석체크", "로그인하고 출석하기", "로그인", true, { session.showLogin = true })) }
-        else if a.claimed { rows.append(("calendar", "출석체크 · 연속 \(a.attendanceStreak)일", "오늘 출석 완료", "완료", false, {})) }
-        else if a.attendanceEnabled { rows.append(("calendar", "출석체크 · 연속 \(a.attendanceStreak)일", "오늘 출석하면 +\(a.attendancePoints)P", "받기", true, { Task { await store.attendance() } })) }
-        else { rows.append(("calendar", "출석체크", "곧 열려요", "오픈 전", false, {})) }
-        // 광고
-        if !a.adsEnabled { rows.append(("tv", "광고 보고 적립", "오늘의 추가 적립 받기", "오픈 전", false, {})) }
-        else if a.adCount >= a.adDailyLimit { rows.append(("tv", "광고 보고 적립 (\(a.adCount)/\(a.adDailyLimit))", "오늘 광고 적립 완료", "완료", false, {})) }
-        else { rows.append(("tv", "광고 보고 적립 (\(a.adCount)/\(a.adDailyLimit))", "오늘의 추가 적립 +\(a.adPoints)P", "보기", true, { Task { await store.watchAd() } })) }
-        // 룰렛
-        if !a.rouletteEnabled { rows.append(("ferris", "행운룰렛 · 하루 1회", "룰렛 돌리고 포인트 받기", "오픈 전", false, {})) }
-        else if a.rouletteSpun { rows.append(("ferris", "행운룰렛 · 하루 1회", "오늘 \(a.rouletteAmount.formatted())P 당첨!", "완료", false, {})) }
-        else { rows.append(("ferris", "행운룰렛 · 하루 1회", "최대 \((a.roulettePrizes.max() ?? 0).formatted())P 당첨", "돌리기", true, { router.screen = .roulette })) }
-        // 만보기
-        let stepText = steps.authorized ? "오늘 \(steps.todaySteps.formatted())걸음" : "걸음 수 확인 중"
-        let tier = a.stepTiers.first { !$0.claimed }
-        if !steps.isAvailable { rows.append(("shoe", "만보기", "걸음 센서 미지원 휴대폰", "미지원", false, {})) }
-        else if !steps.authorized { rows.append(("shoe", "만보기", "권한 허용하고 걸음 세기", "허용", true, { if session.requireLogin() { steps.start(); router.screen = .steps } })) }
-        else if !a.stepsEnabled { rows.append(("shoe", "만보기", stepText, "오픈 전", false, {})) }
-        else if let tier {
-            if steps.todaySteps >= tier.steps { rows.append(("shoe", "만보기 · 1,000걸음마다 적립", stepText, "적립받기", true, { Task { await store.stepTier(tier, steps: steps.todaySteps) } })) }
-            else { rows.append(("shoe", "만보기 · 1,000걸음마다 적립", stepText, "모으기", false, {})) }
-        } else { rows.append(("shoe", "만보기 · 오늘 만보 달성!", stepText, "완료", false, {})) }
+    private func go(_ s: BenefitScreen) { if session.requireLogin() { router.screen = s } }
 
-        return VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                if i > 0 { Rectangle().fill(Color(hex: 0xEEF0F3)).frame(height: 1) }
-                HStack(spacing: 14) {
-                    Emo(r.0, 34).frame(width: 48, height: 48).box(r.4 ? Brand.softYellow : Color(hex: 0xF3F5F8), 14)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(r.1).font(.pd(12)).foregroundStyle(Brand.muted)
-                        Text(r.2).font(.pd(16, .bold)).foregroundStyle(Brand.text).lineLimit(1).minimumScaleFactor(0.85)
-                    }
-                    Spacer(minLength: 6)
-                    PillButton(title: r.3, active: r.4, action: r.5)
-                }.frame(minHeight: 76)
-            }
+    private var missions: some View {
+        let a = store.account, now = StepSlot.nowMinute
+        let done = a.stepSlots.filter(\.claimed).count, all = a.stepSlots.count
+        let count = all > 0 ? " (\(done)/\(all))" : ""
+        let attendance: Mission = !session.isLoggedIn
+            ? .init(icon: "ic_emo_calendar", small: "로그인하고 받아요", title: "출석체크", button: "로그인", active: true) { session.showLogin = true }
+            : a.claimed ? .init(icon: "ic_emo_calendar", small: "연속 \(a.attendanceStreak)일째", title: "출석체크", button: "완료", active: false) { go(.attendance) }
+            : .init(icon: "ic_emo_calendar", small: a.attendanceEnabled ? "오늘 출석하면 +\(a.attendancePoints)P" : "매일 한 번", title: "출석체크", button: "출석하기", active: true) { go(.attendance) }
+        func slot(_ small: String, _ button: String, _ on: Bool) -> Mission {
+            .init(icon: "ic3d_bolt", small: small + count, title: "하루3번 받기", button: button, active: on) { go(.steps) }
         }
-        .padding(.horizontal, 18).padding(.vertical, 4)
-        .box()
+        let slots: Mission
+        if all > 0 && done >= all { slots = slot("내일 또 받아요", "완료", false) }
+        else if let o = a.stepSlots.first(where: { !$0.claimed && $0.isOpen(now) }) { slots = slot("지금 +\(o.points)P", "받기", true) }
+        else if let n = a.stepSlots.first(where: { !$0.claimed && now < $0.startMinute }) { slots = slot("\(n.startText)부터 받을 수 있어요", "대기", false) }
+        else { slots = slot("아침·점심·저녁", "보기", false) }
+        let again = a.rouletteBonusEnabled && !a.rouletteBonusSpun, spun = a.rouletteSpun && !again
+        let prize = a.roulettePrizes.max() ?? 0
+        let roulette = Mission(icon: "ic3d_roulette", small: prize == 0 ? "하루 1회 무료" : "최대 \(prize.formatted())P", title: "행운룰렛",
+                               button: spun ? "완료" : a.rouletteSpun ? "한 번 더" : "돌리기", active: !spun) { go(.roulette) }
+        let adsDone = a.adsEnabled && a.adCount >= a.adDailyLimit
+        let ads = Mission(icon: "ic3d_tv", small: !a.adsEnabled ? "광고 보고 적립" : adsDone ? "내일 또 받아요" : "오늘 \(a.adDailyLimit - a.adCount)번 남았어요",
+                          title: "광고 보고 포인트 받기", button: adsDone ? "완료" : "받기", active: !adsDone) { if !adsDone, session.requireLogin() { Task { await store.watchAd() } } }
+        let left = session.isLoggedIn ? store.scratchTickets : 0
+        let scratch = Mission(icon: "ic3d_scratch", small: left > 0 ? "오늘 \(left)장 남았어요" : "최대 10,000P", title: "복권 긁기", button: left > 0 ? "긁기" : "보기", active: left > 0) { go(.scratch) }
+        return VStack(spacing: 24) {
+            group("매일매일 받기", [attendance, slots, roulette, ads, scratch])
+            group("미션하고 받기", [
+                .init(icon: "invite_box_friend", small: "친구도 나도 10~1,000P", title: "친구 초대하기", button: "초대하기", active: false) { go(.invite) },
+                .init(icon: "ic3d_store", small: "쇼핑하면 포인트로", title: "쇼핑적립", button: "둘러보기", active: false) { router.screen = .shopping },
+            ])
+        }
     }
 
     static func date(_ d: Date) -> String {

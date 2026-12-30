@@ -36,6 +36,7 @@ struct MyView: View {
                     row("tv", "광고 개인정보 선택", nil) { openSettings() },
                 ])
                 section("고객 안내", [
+                    row("gift", "의견·문의하기", nil) { if session.requireLogin() { router.screen = .inquiry } },
                     row("calendar", "공지사항", nil) { open("/notice/") },
                     row("ticket", "자주 묻는 질문", nil) { open("/faq/") },
                     row("voucher", "이용약관", nil) { open("/terms/") },

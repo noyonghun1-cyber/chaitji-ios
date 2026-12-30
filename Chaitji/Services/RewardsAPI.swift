@@ -4,7 +4,20 @@ import FirebaseFunctions
 /// functions/rewards.js (asia-northeast3, App Check 필수) 호출. 안드로이드 RewardsRepository 와 같은 필드.
 struct RewardEntry: Identifiable, Hashable { var id: String; var title: String; var amount: Int64; var time: Date }
 struct StepTier: Hashable { var steps: Int; var points: Int64; var claimed: Bool }
-struct StepSlot: Identifiable, Hashable { var id: String; var start: Int; var end: Int; var points: Int64; var claimed: Bool }
+struct StepSlot: Identifiable, Hashable {
+    var id: String; var points: Int64; var claimed: Bool
+    /// 하루 중 분 (예: 7시 30분 = 450)
+    var startMinute: Int, endMinute: Int
+    func isOpen(_ m: Int) -> Bool { m >= startMinute && m < endMinute }
+    var startText: String { Self.clock(startMinute) }
+    var rangeText: String { "\(Self.clock(startMinute))~\(Self.clock(endMinute))" }
+    static func clock(_ m: Int) -> String { m % 60 == 0 ? "\(m / 60)시" : "\(m / 60)시 \(m % 60)분" }
+    /// 지금 한국 시각 (하루 중 분)
+    static var nowMinute: Int {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let d = c.dateComponents([.hour, .minute], from: Date()); return (d.hour ?? 0) * 60 + (d.minute ?? 0)
+    }
+}
 struct PendingTrip: Identifiable, Hashable {
     var id: String; var distanceMeters: Int; var durationSec: Int
     var endedAt: Date; var points: Int64; var expiresAt: Date
@@ -65,7 +78,9 @@ struct RewardAccount {
         }
         stepTiers = j.objects("stepTiers").map { StepTier(steps: $0.int("steps"), points: $0.i64("points"), claimed: $0.bool("claimed")) }
         stepsEnabled = j.bool("stepsEnabled") && !stepTiers.isEmpty
-        stepSlots = j.objects("stepSlots").map { StepSlot(id: $0.str("id"), start: $0.int("start"), end: $0.int("end"), points: $0.i64("points"), claimed: $0.bool("claimed")) }
+        stepSlots = j.objects("stepSlots").map { StepSlot(id: $0.str("id"), points: $0.i64("points"), claimed: $0.bool("claimed"),
+                                                              startMinute: $0.has("startMinute") ? $0.int("startMinute") : $0.int("start") * 60,
+                                                              endMinute: $0.has("endMinute") ? $0.int("endMinute") : $0.int("end") * 60) }
         adsEnabled = j.bool("adsEnabled"); adPoints = j.i64("adPoints"); adDailyLimit = j.int("adDailyLimit")
         adCount = j.int("adCount"); adMinIntervalSeconds = j.int("adMinIntervalSeconds")
         rouletteEnabled = j.bool("rouletteEnabled"); roulettePrizes = ((d["roulettePrizes"] as? [NSNumber]) ?? []).map(\.int64Value)
@@ -109,7 +124,7 @@ struct Catalog {
 struct RewardsAPI {
     private let functions = Functions.functions(region: "asia-northeast3")
 
-    private func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
+    func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         do {
             let r = try await functions.httpsCallable(name).call(data)
             return r.data as? [String: Any] ?? [:]

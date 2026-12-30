@@ -1,0 +1,619 @@
+{
+ "updated": "2026-12-23",
+ "note": "링크프라이스 제휴 이벤트(할인코드)·머천트 기획전에서 승인된 쇼핑몰만 모음. code가 없으면 '받으러 가기'. tu = 이동할 페이지(없으면 쇼핑몰 메인).",
+ "coupons": [
+  {
+   "mid": "hotelskr",
+   "name": "호텔스닷컴",
+   "cat": "여행",
+   "label": "괌 특가",
+   "title": "숙소 12% 할인",
+   "sub": "할인 한도 없음 · 2027.1.15까지 예약",
+   "code": "GUAM12",
+   "until": "2027-01-15",
+   "tu": "https://kr.hotels.com/lp/b/guamdmo"
+  },
+  {
+   "mid": "hotelskr",
+   "name": "호텔스닷컴",
+   "cat": "여행",
+   "label": "전 지역",
+   "title": "숙소 5% 할인",
+   "sub": "원화 결제 시 · 2027.6.30까지 숙박",
+   "code": "LP005",
+   "until": "2026-12-31",
+   "tu": "https://kr.hotels.com/lp/b/linkprice"
+  },
+  {
+   "mid": "expedia",
+   "name": "익스피디아",
+   "cat": "여행",
+   "label": "전 지역",
+   "title": "숙소 5% 할인",
+   "sub": "2027.6.30까지 숙박",
+   "code": "EXP5",
+   "until": "2026-12-31",
+   "tu": "https://www.expedia.co.kr/lp/b/linkprice"
+  },
+  {
+   "mid": "traveloka",
+   "name": "트래블로카",
+   "cat": "여행",
+   "label": "호텔",
+   "title": "호텔 5% 할인",
+   "sub": "로그인 후 원화 결제 시",
+   "code": "LKPHT",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "traveloka",
+   "name": "트래블로카",
+   "cat": "여행",
+   "label": "해외 항공",
+   "title": "항공권 1% 할인",
+   "sub": "로그인 후 원화 결제 시",
+   "code": "LKPFLY",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "klook",
+   "name": "클룩",
+   "cat": "여행",
+   "label": "투어·액티비티",
+   "title": "7,000원 할인",
+   "sub": "20만원 이상",
+   "code": "클룩할인267000",
+   "until": "2026-12-31",
+   "tu": "https://www.klook.com/ko/tetris/promo/linkprice/"
+  },
+  {
+   "mid": "klook",
+   "name": "클룩",
+   "cat": "여행",
+   "label": "투어·액티비티",
+   "title": "3,000원 할인",
+   "sub": "10만원 이상",
+   "code": "클룩할인263000",
+   "until": "2026-12-31",
+   "tu": "https://www.klook.com/ko/tetris/promo/linkprice/"
+  },
+  {
+   "mid": "klook",
+   "name": "클룩",
+   "cat": "여행",
+   "label": "투어·액티비티",
+   "title": "2,000원 할인",
+   "sub": "5만원 이상",
+   "code": "클룩할인262000",
+   "until": "2026-12-31",
+   "tu": "https://www.klook.com/ko/tetris/promo/linkprice/"
+  },
+  {
+   "mid": "kkday",
+   "name": "케이케이데이",
+   "cat": "여행",
+   "label": "차있지 단독",
+   "title": "30,000원 할인",
+   "sub": "40만원 이상",
+   "code": "LINKPR260530K",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "kkday",
+   "name": "케이케이데이",
+   "cat": "여행",
+   "label": "차있지 단독",
+   "title": "7,000원 할인",
+   "sub": "10만원 이상",
+   "code": "LINKPR26067K",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "kkday",
+   "name": "케이케이데이",
+   "cat": "여행",
+   "label": "연말 쿠폰",
+   "title": "해외여행 8% 할인",
+   "sub": "10만원 이상 · 최대 3만원",
+   "code": "KK26BYE",
+   "until": "2026-12-31",
+   "tu": "https://www.kkday.com/ko/promo/yearend-n-newyear"
+  },
+  {
+   "mid": "kkday",
+   "name": "케이케이데이",
+   "cat": "여행",
+   "label": "할인코드",
+   "title": "10,000원 할인",
+   "sub": "20만원 이상",
+   "code": "KKWINTER10K",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "kkday",
+   "name": "케이케이데이",
+   "cat": "여행",
+   "label": "할인코드",
+   "title": "5,000원 할인",
+   "sub": "10만원 이상",
+   "code": "KKWINTER5K",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "kkday",
+   "name": "케이케이데이",
+   "cat": "여행",
+   "label": "할인코드",
+   "title": "2,000원 할인",
+   "sub": "5만원 이상",
+   "code": "KKWINTER2K",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "agoda",
+   "name": "아고다",
+   "cat": "여행",
+   "label": "얼리버드",
+   "title": "12% 할인 (최대 $50)",
+   "sub": "2027년 1~6월 숙박 예약 시",
+   "code": "EARLY12AGD1",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "agoda",
+   "name": "아고다",
+   "cat": "여행",
+   "label": "해외 숙소",
+   "title": "12% 할인 (최대 $30)",
+   "sub": "2027.6.30까지 숙박",
+   "code": "LP12AGD1",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "agoda",
+   "name": "아고다",
+   "cat": "여행",
+   "label": "국내 숙소",
+   "title": "5% 할인",
+   "sub": "할인 금액 제한 없음",
+   "code": "LPAGDKR10",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "myrealtrip",
+   "name": "마이리얼트립",
+   "cat": "여행",
+   "label": "해외 투어·티켓",
+   "title": "6,000원 할인",
+   "sub": "20만원 이상 · ID당 1회",
+   "code": "LPTOUR6000",
+   "hideCode": true,
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "myrealtrip",
+   "name": "마이리얼트립",
+   "cat": "여행",
+   "label": "해외 투어·티켓",
+   "title": "3,000원 할인",
+   "sub": "15만원 이상 · ID당 1회",
+   "code": "LPTOUR3000",
+   "hideCode": true,
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "myrealtrip",
+   "name": "마이리얼트립",
+   "cat": "여행",
+   "label": "해외 투어·티켓",
+   "title": "2,000원 할인",
+   "sub": "5만원 이상 · ID당 1회",
+   "code": "LPTOUR2000",
+   "hideCode": true,
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "myrealtrip",
+   "name": "마이리얼트립",
+   "cat": "여행",
+   "label": "해외 숙소",
+   "title": "3,000원 할인",
+   "sub": "15만원 이상 · ID당 1회",
+   "code": "LPSTAY3000",
+   "hideCode": true,
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "myrealtrip",
+   "name": "마이리얼트립",
+   "cat": "여행",
+   "label": "해외 숙소",
+   "title": "1,000원 할인",
+   "sub": "5만원 이상 · ID당 1회",
+   "code": "LPSTAY1000",
+   "hideCode": true,
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "airalo",
+   "name": "에어알로",
+   "cat": "여행",
+   "label": "eSIM",
+   "title": "15% 할인",
+   "sub": "전 고객",
+   "code": "AIRKR15",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "usimsa",
+   "name": "유심사",
+   "cat": "여행",
+   "label": "전 상품 할인",
+   "title": "20% 할인",
+   "sub": "로밍·현지망 전 상품",
+   "code": "LPPROW26",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "clubclio",
+   "name": "클리오",
+   "cat": "패션·뷰티",
+   "label": "히든 특가",
+   "title": "최대 58% 할인",
+   "sub": "최대 3만원 · 1인 1회",
+   "code": "cliocode",
+   "until": "2026-12-31",
+   "tu": "https://clubclio.co.kr/event/eventDetail/457"
+  },
+  {
+   "mid": "naturerep",
+   "name": "네이처리퍼블릭",
+   "cat": "패션·뷰티",
+   "label": "연말 빅세일",
+   "title": "최대 80% 할인",
+   "sub": "첫 구매 100원 특가",
+   "until": "2026-12-31",
+   "tu": "https://www.naturerepublic.com/promo/event/view/31032"
+  },
+  {
+   "mid": "naturerep",
+   "name": "네이처리퍼블릭",
+   "cat": "패션·뷰티",
+   "label": "웰컴 회원",
+   "title": "900원 구매",
+   "sub": "1만원 이상 함께 구매",
+   "until": "2026-12-31",
+   "tu": "https://www.naturerepublic.com/promo/event/view/30976"
+  },
+  {
+   "mid": "charlesnk",
+   "name": "찰스앤키스",
+   "cat": "패션·뷰티",
+   "label": "신규 고객 할인",
+   "title": "10% 할인",
+   "sub": "신규 고객 · 일부 상품 제외",
+   "code": "WELCOME10AP",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "wconcept",
+   "name": "W컨셉",
+   "cat": "패션·뷰티",
+   "label": "첫 구매",
+   "title": "최대 90% 할인",
+   "sub": "전 상품 20% 쿠폰",
+   "until": "2026-12-31",
+   "tu": "https://www.wconcept.co.kr/event/FirstBuyEvent"
+  },
+  {
+   "mid": "hfashion",
+   "name": "H패션몰",
+   "cat": "패션·뷰티",
+   "label": "신규 회원",
+   "title": "20% 할인쿠폰",
+   "sub": "5만원 이상 · 최대 10만원",
+   "until": "2026-12-31",
+   "tu": "https://www.hfashionmall.com/event/EV202412240006819/view"
+  },
+  {
+   "mid": "dswellife",
+   "name": "대상웰라이프",
+   "cat": "식품·건강",
+   "label": "할인코드",
+   "title": "5% 할인 (최대 3만원)",
+   "sub": "1인 1장",
+   "code": "WL202611",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "dswellife",
+   "name": "대상웰라이프",
+   "cat": "식품·건강",
+   "label": "홀리데이 페스타",
+   "title": "최대 81% 할인",
+   "sub": "20% 쿠폰팩",
+   "until": "2026-12-30",
+   "tu": "https://www.wellife.co.kr/pages/holidayfesta_2026"
+  },
+  {
+   "mid": "dswellife",
+   "name": "대상웰라이프",
+   "cat": "식품·건강",
+   "label": "첫 만남",
+   "title": "3천원 쿠폰 4장 + 적립금 6천원",
+   "sub": "멤버십 가입 시",
+   "until": "2026-12-31",
+   "tu": "https://www.wellife.co.kr/pages/linkprice_joinevent"
+  },
+  {
+   "mid": "lenovo",
+   "name": "레노버",
+   "cat": "디지털·가전",
+   "label": "추가 할인",
+   "title": "최대 약 150만원 할인",
+   "sub": "액세서리 단독 제외",
+   "code": "LVLINKPRICE",
+   "until": "2026-12-31"
+  },
+  {
+   "mid": "himart",
+   "name": "하이마트",
+   "cat": "디지털·가전",
+   "label": "연말 세일",
+   "title": "겨울 난방가전 최대 40% 특가",
+   "sub": "카드 15% 즉시할인",
+   "until": "2026-12-31",
+   "tu": "https://www.e-himart.co.kr/app/displayPlan/listPlanDetail?spdpNo=13873"
+  },
+  {
+   "mid": "newper",
+   "name": "뉴퍼마켓",
+   "cat": "디지털·가전",
+   "label": "연말 어워즈",
+   "title": "카테고리별 1위 상품 모음",
+   "sub": "댓글 추첨 지원금 5만원",
+   "until": "2027-01-04",
+   "tu": "https://www.newpermarket.com/event/456"
+  },
+  {
+   "mid": "yanolja",
+   "name": "NOL(야놀자)",
+   "cat": "여행",
+   "label": "쿠폰·혜택",
+   "title": "숙소·레저 쿠폰 모음",
+   "sub": "앱에서 예약해야 적립돼요",
+   "until": "",
+   "tu": "https://nol.yanolja.com/benefit?category=BENEFIT_HOME"
+  },
+  {
+   "mid": "yanolja",
+   "name": "NOL(야놀자)",
+   "cat": "여행",
+   "label": "특가",
+   "title": "NOL 특가 모음",
+   "sub": "숙소·항공·레저 특가",
+   "until": "",
+   "tu": "https://nol.yanolja.com/promotion"
+  },
+  {
+   "mid": "kkday",
+   "name": "케이케이데이",
+   "cat": "여행",
+   "label": "연말 기획전",
+   "title": "연말 특가 & 쿠폰팩",
+   "sub": "2026 마지막 세일",
+   "until": "2026-12-31",
+   "tu": "https://www.kkday.com/ko/promo/yearend-n-newyear"
+  },
+  {
+   "mid": "dosirak1",
+   "name": "도시락eSIM",
+   "cat": "여행",
+   "label": "혜택",
+   "title": "할인 쿠폰 받기",
+   "sub": "도시락eSIM 혜택 모음",
+   "until": "",
+   "tu": "https://dosirakesim.com/Event/DosirakMall"
+  },
+  {
+   "mid": "auction",
+   "name": "옥션",
+   "cat": "쇼핑",
+   "label": "이달의 쿠폰존",
+   "title": "옥션 쿠폰·혜택 모음",
+   "sub": "매달 새 쿠폰",
+   "until": "",
+   "tu": "https://eventv2.auction.co.kr/event3/Monthly/CouponZone/w_event.aspx"
+  },
+  {
+   "mid": "lotteon",
+   "name": "롯데온",
+   "cat": "쇼핑",
+   "label": "쇼핑특가",
+   "title": "롯데온 쇼핑특가",
+   "sub": "오늘의 특가 모음",
+   "until": "",
+   "tu": "https://www.lotteon.com/p/display/shop/seltDpShop/60937"
+  },
+  {
+   "mid": "cjbrand",
+   "name": "CJ더마켓",
+   "cat": "식품·건강",
+   "label": "쿠폰·혜택",
+   "title": "CJ더마켓 쿠폰 모음",
+   "sub": "쿠폰·혜택 페이지",
+   "until": "",
+   "tu": "https://www.cjthemarket.com/pc/bnf/coupon"
+  },
+  {
+   "mid": "yes24",
+   "name": "예스24",
+   "cat": "쇼핑",
+   "label": "이벤트",
+   "title": "도서 이벤트 모음",
+   "sub": "예스24 이벤트",
+   "until": "",
+   "tu": "https://event.yes24.com/"
+  },
+  {
+   "mid": "kbbook",
+   "name": "교보문고",
+   "cat": "쇼핑",
+   "label": "할인혜택",
+   "title": "교보문고 할인 혜택",
+   "sub": "카드·제휴 할인 모음",
+   "until": "",
+   "tu": "https://event.kyobobook.co.kr/benefit"
+  },
+  {
+   "mid": "eyoumall",
+   "name": "이유몰",
+   "cat": "쇼핑",
+   "label": "카드 프로모션",
+   "title": "12월 카드 할인 안내",
+   "sub": "이유몰 카드 프로모션",
+   "until": "2026-12-31",
+   "tu": "https://www.eyoumall.co.kr/shop/board/view.php?board=notice&no=247"
+  },
+  {
+   "mid": "tstation",
+   "name": "티스테이션",
+   "cat": "쇼핑",
+   "label": "이벤트",
+   "title": "타이어 이벤트 모음",
+   "sub": "티스테이션 이벤트",
+   "until": "",
+   "tu": "https://www.tstation.com/promotion/event-list"
+  },
+  {
+   "mid": "lensbank",
+   "name": "렌즈뱅크",
+   "cat": "쇼핑",
+   "label": "이벤트",
+   "title": "렌즈뱅크 이벤트",
+   "sub": "이벤트 모음",
+   "until": "",
+   "tu": "https://rd.lensbank.com/%ec%9d%b4%eb%b2%a4%ed%8a%b8/"
+  },
+  {
+   "mid": "hfashion",
+   "name": "H패션몰",
+   "cat": "패션·뷰티",
+   "label": "기획전",
+   "title": "H패션몰 기획전 모음",
+   "sub": "브랜드 기획전",
+   "until": "",
+   "tu": "https://www.hfashionmall.com/special/list"
+  },
+  {
+   "mid": "mustit",
+   "name": "머스트잇",
+   "cat": "패션·뷰티",
+   "label": "결제 혜택",
+   "title": "12월 무이자·결제 혜택",
+   "sub": "카드 무이자 모음",
+   "until": "2026-12-31",
+   "tu": "https://m.web.mustit.co.kr/v2/m/promotion/event/384"
+  },
+  {
+   "mid": "jestina",
+   "name": "제이에스티나",
+   "cat": "패션·뷰티",
+   "label": "이벤트",
+   "title": "제이에스티나 이벤트",
+   "sub": "이벤트 모음",
+   "until": "",
+   "tu": "https://www.jestina.co.kr/event"
+  },
+  {
+   "mid": "hbx",
+   "name": "HBX",
+   "cat": "패션·뷰티",
+   "label": "세일",
+   "title": "HBX 세일",
+   "sub": "남성 세일 상품",
+   "until": "",
+   "tu": "https://hbx.com/kr/men/sale"
+  },
+  {
+   "mid": "clubclio",
+   "name": "클리오",
+   "cat": "패션·뷰티",
+   "label": "이벤트",
+   "title": "클리오 이벤트 모음",
+   "sub": "이벤트 페이지",
+   "until": "",
+   "tu": "https://clubclio.co.kr/event/eventList"
+  },
+  {
+   "mid": "charlesnk",
+   "name": "찰스앤키스",
+   "cat": "패션·뷰티",
+   "label": "세일",
+   "title": "찰스앤키스 세일",
+   "sub": "가방·슈즈 세일",
+   "until": "",
+   "tu": "https://www.charleskeith.com/kr/sale"
+  },
+  {
+   "mid": "benetton1",
+   "name": "베네통",
+   "cat": "패션·뷰티",
+   "label": "기획전",
+   "title": "베네통 기획전·이벤트",
+   "sub": "기획전 모음",
+   "until": "",
+   "tu": "https://www.benettonmall.com/promotion"
+  },
+  {
+   "mid": "shein",
+   "name": "쉬인",
+   "cat": "패션·뷰티",
+   "label": "세일",
+   "title": "쉬인 세일",
+   "sub": "전체 세일 상품",
+   "until": "",
+   "tu": "https://kr.shein.com/sale/All-Sale-sc-0051884505.html"
+  },
+  {
+   "mid": "dswellife",
+   "name": "대상웰라이프",
+   "cat": "식품·건강",
+   "label": "쿠폰존",
+   "title": "대상웰라이프 쿠폰존",
+   "sub": "쿠폰 모음",
+   "until": "",
+   "tu": "https://www.wellife.co.kr/coupon-zone"
+  },
+  {
+   "mid": "newper",
+   "name": "뉴퍼마켓",
+   "cat": "디지털·가전",
+   "label": "특가",
+   "title": "뉴퍼마켓 초초특가",
+   "sub": "특가 모음",
+   "until": "",
+   "tu": "https://www.newpermarket.com/event/287"
+  },
+  {
+   "mid": "lenovo",
+   "name": "레노버",
+   "cat": "디지털·가전",
+   "label": "특가",
+   "title": "레노버 노트북 특가",
+   "sub": "스페셜 오퍼",
+   "until": "",
+   "tu": "https://www.lenovo.com/kr/ko/d/deals/special-offers/"
+  },
+  {
+   "mid": "marshall",
+   "name": "마샬",
+   "cat": "디지털·가전",
+   "label": "홀리데이 세일",
+   "title": "마샬 홀리데이 세일",
+   "sub": "스피커·헤드폰 세일",
+   "until": "",
+   "tu": "https://www.marshall.com/kr/ko/sale/holiday"
+  }
+ ]
+}

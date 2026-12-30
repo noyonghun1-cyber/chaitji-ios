@@ -52,6 +52,7 @@ struct ChaitjiApp: App {
             RootView()
                 .environmentObject(session)
                 .onOpenURL { url in
+                    if InviteCode.handle(url) { AppRouter.shared.tab = .home; return }
                     if AuthApi.isKakaoTalkLoginUrl(url) { _ = AuthController.handleOpenUrl(url: url) }
                     else { GIDSignIn.sharedInstance.handle(url) }
                 }

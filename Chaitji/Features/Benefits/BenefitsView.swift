@@ -1,76 +1,57 @@
 import SwiftUI
 
-/// 홈 8개 바로가기 (안드로이드 차있지: 예전 혜택 탭의 아이콘 그리드가 홈으로 들어옴)
-/// 지금 받을 수 있는 포인트는 아이콘 위 빨간 "+NP"로 보여줘요.
+/// 홈 바로가기 (안드로이드 shortcutGrid 와 같은 순서). 교환소·내 상품함은 마이에 있어요.
+/// 포인트 충전소는 아이폰을 지원하는 광고사가 정해지기 전이라 넣지 않고, 그 자리에 친구초대를 뒀어요.
 struct BenefitShortcuts: View {
     @EnvironmentObject var session: SessionStore
     @EnvironmentObject var router: AppRouter
     @ObservedObject private var store = RewardsStore.shared
-    @ObservedObject private var drive = DriveTracker.shared
-    @ObservedObject private var steps = StepCounter.shared
 
-    var body: some View { shortcuts }
-
-    private func connectCar() {
-        guard session.requireLogin() else { return }
-        if let t = store.account.pendingTrips.first { withAnimation { store.tripPopup = t }; return }
-        router.tab = .car
-    }
-
-    // MARK: 8개 바로가기
-    private var shortcuts: some View {
-        let items: [(String, String, String?, Color, () -> Void)] = [
-            ("calendar", "출석체크", "매일", Brand.red, { open(.attendance) }),
-            ("shoe", "만보기", nil, .clear, { open(.steps) }),
-            ("car", "주행적립", "NEW!", Brand.blue, { connectCar() }),
-            ("ferris", "행운룰렛", nil, .clear, { open(.roulette) }),
-            ("tv", "광고적립", nil, .clear, { if session.requireLogin() { Task { await store.watchAd() } } }),
-            ("bolt", "하루3번", nil, .clear, { open(.steps) }),
-            ("gift", "교환소", nil, .clear, { open(.exchange) }),
-            ("voucher", "내 상품함", nil, .clear, { open(.orders) }),
-        ]
-        let points = tilePoints
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 18) {
-            ForEach(items.indices, id: \.self) { i in
-                let it = items[i]
-                let p = points[it.1] ?? 0
-                Button(action: it.4) {
-                    VStack(spacing: 8) {
-                        Emo(it.0, 46).frame(width: 60, height: 56)
-                            .overlay(alignment: .topTrailing) {
-                                if p > 0 {
-                                    Text("+\(p.formatted())P").font(.pd(11, .heavy)).foregroundStyle(.white)
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
-                                        .background(Capsule().fill(Brand.red))
-                                        .overlay(Capsule().stroke(.white, lineWidth: 2))
-                                        .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-                                        .fixedSize().offset(x: 12, y: -8)
-                                }
-                            }
-                            .overlay(alignment: .top) {
-                                if let b = it.2, p == 0 {
-                                    Text(b).font(.pd(11, .bold)).foregroundStyle(.white)
-                                        .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(it.3)).offset(y: -6)
-                                }
-                            }
-                        Text(it.1).font(.pd(14, .bold)).foregroundStyle(Brand.text)
-                    }.frame(maxWidth: .infinity)
-                }.buttonStyle(.plain)
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                tile("scratch", "복권긁기") { open(.scratch) }
+                tile("roulette", "행운룰렛") { open(.roulette) }
+                tile("tv", "광고적립") { if session.requireLogin() { Task { await store.watchAd() } } }
+                tile("bolt", "하루3번", points: slotPoints) { open(.steps) }
+            }
+            HStack(spacing: 8) {
+                tile("store", "쇼핑적립") { router.screen = .shopping }
+                tile("ticket", "쿠폰받기") { router.screen = .coupons }
+                Button { open(.invite) } label: {
+                    HStack(spacing: 0) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("친구초대").font(.pd(15, .heavy)).foregroundStyle(Brand.dark)
+                            Text("둘 다 선물상자").font(.pd(11)).foregroundStyle(Color(hex: 0x6B7280)).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        Image("ic3d_gift").resizable().scaledToFit().frame(width: 48, height: 48)
+                    }.padding(.leading, 14).padding(.trailing, 10).frame(maxWidth: .infinity, minHeight: 92).box(.white, 16)
+                }.buttonStyle(.plain).accessibilityLabel("친구초대")
             }
         }
-        .padding(.vertical, 22).padding(.horizontal, 6)
-        .box()
     }
 
     private func open(_ s: BenefitScreen) { if session.requireLogin() { router.screen = s } }
-
-    /// 타일별 지금 받을 수 있는 포인트 ("+5P" 빨간 말풍선)
-    private var tilePoints: [String: Int64] {
-        guard session.isLoggedIn else { return [:] }
-        let tileOf = ["만보기": "만보기", "주행": "주행적립", "출석": "출석체크", "하루3번": "하루3번"]
-        return store.unclaimedParts(todaySteps: steps.todaySteps).reduce(into: [:]) { r, p in r[tileOf[p.0] ?? p.0, default: 0] += p.1 }
+    private var slotPoints: Int64 {
+        guard session.isLoggedIn else { return 0 }
+        return store.account.stepSlots.filter { !$0.claimed && $0.isOpen(StepSlot.nowMinute) }.reduce(0) { $0 + $1.points }
     }
 
+    private func tile(_ icon: String, _ title: String, points: Int64 = 0, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image("ic3d_" + icon).resizable().scaledToFit().frame(width: 42, height: 42)
+                    .overlay(alignment: .topTrailing) {
+                        if points > 0 {
+                            Text("+\(points)P").font(.pd(10, .heavy)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Capsule().fill(Brand.red)).overlay(Capsule().stroke(.white, lineWidth: 2)).fixedSize().offset(x: 16, y: -8)
+                        }
+                    }
+                Text(title).font(.pd(12, .bold)).foregroundStyle(Brand.text).lineLimit(1)
+            }.frame(maxWidth: .infinity, minHeight: 92).box(.white, 16)
+        }.buttonStyle(.plain).accessibilityLabel(title)
+    }
 }
 
 /// 안드로이드 인기 상품권 카드 (폭 168, 위 118 파스텔 + 이미지/이모지)
