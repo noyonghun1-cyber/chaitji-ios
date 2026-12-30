@@ -34,9 +34,12 @@ struct DriveLogView: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 28)
             }
+            .noBounce()
         }
         .background { VStack(spacing: 0) { Brand.dark.frame(height: 300); Brand.page }.ignoresSafeArea() }
-        .refreshable { await reload() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            if router.tab == .car { Task { await reload() } }
+        }
         .task(id: "\(session.user?.uid ?? "")-\(router.tab == .car)") { if router.tab == .car { await reload() } }
         .onChange(of: store.tripPopup == nil) { closed in if closed && router.tab == .car { Task { await reload() } } }
     }

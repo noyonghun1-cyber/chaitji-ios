@@ -11,6 +11,10 @@ struct VoucherTicker: View {
     @State private var anchor = Date()
     @State private var dragging = false
     @State private var dragX: CGFloat = 0
+    /// 손가락이 마지막으로 움직인 때 (이 직후의 탭은 무시)
+    @State private var movedAt = Date.distantPast
+    /// 세로 스크롤에 손가락을 뺏겨 onEnded 가 안 불려도 저절로 false 로 돌아와요
+    @GestureState private var touching = false
 
     private static let speed: CGFloat = 40
     private static let cardWidth: CGFloat = 168
@@ -29,8 +33,12 @@ struct VoucherTicker: View {
                     HStack(spacing: Self.gap) {
                         ForEach(0..<(loops ? 2 : 1), id: \.self) { copy in
                             ForEach(items) { item in
-                                Button { onOpen(item) } label: { VoucherCard(item: item) }
-                                    .buttonStyle(.plain)
+                                // Button 은 위아래로 밀다가 손을 떼도 눌려서, 움직이지 않은 '톡' 만 받아요
+                                VoucherCard(item: item)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { if Date().timeIntervalSince(movedAt) > 0.35 { onOpen(item) } }
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityAction { onOpen(item) }
                                     .id("\(copy)-\(item.id)")
                                     .accessibilityHidden(copy == 1)
                             }
@@ -45,18 +53,26 @@ struct VoucherTicker: View {
             .contentShape(Rectangle())
             .simultaneousGesture(
                 DragGesture(minimumDistance: 6)
+                    .updating($touching) { _, on, _ in on = true }
                     .onChanged { v in
+                        movedAt = Date()
                         guard loops else { return }
-                        if !dragging { base = offset(at: Date()); dragging = true }
+                        if !dragging {
+                            // 위아래로 미는 손짓은 화면 스크롤에 맡기고, 옆으로 밀 때만 띠를 잡아요
+                            guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                            base = offset(at: Date()); dragging = true
+                        }
                         dragX = v.translation.width
                     }
-                    .onEnded { _ in
-                        guard loops else { return }
-                        base = wrap(base - dragX, setWidth)
-                        dragX = 0; dragging = false
-                        anchor = Date().addingTimeInterval(2.5)
-                    }
             )
+            .onChange(of: touching) { on in
+                guard !on else { return }
+                movedAt = Date()
+                guard dragging else { return }
+                base = wrap(base - dragX, setWidth)
+                dragX = 0; dragging = false
+                anchor = Date().addingTimeInterval(2.5)
+            }
             .onChange(of: paused) { p in
                 base = offset(at: Date())
                 anchor = p ? .distantFuture : Date()

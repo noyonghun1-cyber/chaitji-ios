@@ -167,10 +167,10 @@ struct VehicleSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("내 차량 및 주행 적립").font(.pd(20, .bold)).foregroundStyle(Brand.navy).padding(.top, 24)
-            Text("아이폰은 위치를 '항상 허용'으로 두면 운전할 때 자동으로 거리를 기록해요. 22km마다 최대 16P가 쌓여요. 부드럽게 운전할수록 등급이 올라가요.")
+            Text("내 차를 등록하고 위치를 '항상 허용'으로 두면, 그 차로 운전할 때 자동으로 거리를 기록해요. 22km마다 최대 16P가 쌓여요. 부드럽게 운전할수록 등급이 올라가요.")
                 .font(.pd(14)).foregroundStyle(Brand.muted)
             Toggle(isOn: Binding(get: { drive.isEnabled }, set: { drive.isEnabled = $0; if $0 && !drive.hasAlways { dismiss(); router.showLocationGuide = true } })) {
-                Text("운전하면 자동으로 거리 기록").font(.pd(16, .bold)).foregroundStyle(Brand.navy)
+                Text("내 차로 운전하면 자동으로 거리 기록").font(.pd(16, .bold)).foregroundStyle(Brand.navy)
             }.tint(Brand.dark).padding(16).box(Color(hex: 0xF7F8FA), 14)
             HStack { Text("위치 권한").font(.pd(15)).foregroundStyle(Brand.muted); Spacer(); LocationStatusChip(status: drive.authStatus) }
                 .padding(16).box(Color(hex: 0xF7F8FA), 14)

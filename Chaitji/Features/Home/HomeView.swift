@@ -30,11 +30,16 @@ struct HomeView: View {
                 vouchers
                     .padding(.bottom, unclaimedTotal > 0 ? 96 : 28)
             }
+            .noBounce()
         }
         .background { VStack(spacing: 0) { Brand.yellow.frame(height: 300); Brand.page }.ignoresSafeArea() }
         .overlay(alignment: .bottom) { unclaimedToast }
-        .refreshable { await refresh() }
         .task(id: session.user?.uid) { await refresh() }
+        // 당겨서 새로고침 대신: 홈 탭으로 오거나 앱을 다시 열면 자동으로 새로 불러와요
+        .onChange(of: router.tab) { t in if t == .home { Task { await refresh() } } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            if router.tab == .home { Task { await refresh() } }
+        }
     }
 
     private func refresh() async {
@@ -169,10 +174,10 @@ struct HomeView: View {
             if drive.tracking { return String(format: "주행 기록 중 · %.1fkm", drive.currentMeters / 1000) }
             if drive.ready && drive.carConnected { return "내 차에 연결됨 · 출발하면 기록해요" }
             if drive.ready, let car = drive.carName { return "\(car) 연결 대기 중" }
-            if drive.ready { return "운전하면 자동으로 포인트가 쌓여요" }
+            if drive.ready { return "내 차를 등록하면 자동으로 쌓여요" }
             return "내 차 연결하고 운전 적립 받기"
         }()
-        let button = !pending.isEmpty ? "받기 ›" : drive.ready ? (drive.carConnected ? "연결됨" : "켜짐 ›") : "연결 ›"
+        let button = !pending.isEmpty ? "받기 ›" : drive.ready ? (drive.carConnected ? "연결됨" : drive.carName == nil ? "등록 ›" : "켜짐 ›") : "연결 ›"
         return Button { connectCar() } label: {
             HStack(spacing: 10) {
                 Emo("car", 26).frame(width: 40, height: 40).background(Circle().fill(.white))

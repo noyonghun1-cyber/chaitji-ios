@@ -9,12 +9,11 @@ import FirebaseAuth
 /// 블루투스(또는 CarPlay)로 연결된 오디오 기기 = 내 차 후보
 struct CarAudioPort: Identifiable, Hashable { let id: String; let name: String; let isCarPlay: Bool }
 
-/// 주행 적립 (아이폰 방식).
-/// + 내 차 블루투스를 등록해 두면, 그 기기에 연결될 때도 주행을 시작해요 (안드로이드처럼).
+/// 주행 적립 (아이폰 방식). 등록한 내 차(블루투스)나 CarPlay 에 연결된 주행만 기록해요.
 ///   아이폰은 앱이 페어링된 블루투스 목록을 볼 수 없어서, 차에 연결된 상태에서 "지금 연결된 기기"를 골라 등록해요.
-/// 안드로이드는 차 블루투스 연결로 시작하지만, 아이폰은 백그라운드에서 블루투스 연결을 알 수 없어서
-/// "중요 위치 변경"으로 앱을 깨우고 → 움직임 센서가 '자동차'라고 판단하면 주행 기록을 시작합니다.
-/// 자동차가 아닌 상태(정지·걷기)가 3분 이어지면 주행 종료 → 서버(rewardsRecordTrip)에 기록 → 알림 → 앱에서 받기.
+/// 아이폰은 블루투스 연결만으로 앱이 깨어나지 않아서, 주차한 곳을 벗어날 때(지오펜스)와
+/// "중요 위치 변경" 때 깨어나 차 연결을 확인하고 기록을 시작해요. 늦게 깨어나면 움직임 기록으로 시작을 되살려요.
+/// 연결이 끊기고 자동차가 아닌 상태(정지·걷기)가 3분 이어지면 주행 종료 → 서버(rewardsRecordTrip)에 기록 → 알림 → 앱에서 받기.
 /// 규칙은 안드로이드 DriveTracker.kt 와 동일: 1km·5분 미만 제외, 22~08시 종료분은 08시에 알림, 20시간 뒤 1회 재알림.
 @MainActor
 final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -40,6 +39,8 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var carName: String?
     @Published private(set) var carConnected = false
     private var carEndCheck: Timer?
+    /// 주차한 곳을 벗어났을 때 차 연결을 잠깐 살펴보는 중이면 그 끝 시각
+    private var probeUntil: Date?
 
     var isEnabled: Bool {
         get { defaults.object(forKey: "enabled") as? Bool ?? true }
@@ -168,7 +169,63 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
         }
     }
 
+    // MARK: 주차한 곳을 벗어나면 바로 깨우기
+    private static let parkedId = "parked", parkedRadius = 150.0
+
+    /// 주행이 끝난 곳(또는 멈춰 있는 곳)에 지오펜스를 둬요. 벗어나면 아이폰이 앱을 깨워 줘요.
+    private func park(at l: CLLocation?) {
+        guard hasAlways, isEnabled, let l, l.horizontalAccuracy >= 0, l.horizontalAccuracy <= 200,
+              CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
+        let r = CLCircularRegion(center: l.coordinate, radius: Self.parkedRadius, identifier: Self.parkedId)
+        r.notifyOnEntry = false; r.notifyOnExit = true
+        manager.startMonitoring(for: r)
+        defaults.set([l.coordinate.latitude, l.coordinate.longitude], forKey: "parked_at")
+    }
+
+    private func unpark() {
+        manager.monitoredRegions.filter { $0.identifier == Self.parkedId }.forEach(manager.stopMonitoring(for:))
+    }
+
+    nonisolated func locationManager(_ m: CLLocationManager, didExitRegion region: CLRegion) {
+        guard region.identifier == "parked" else { return }
+        Task { @MainActor in
+            guard self.ready, !self.tracking else { return }
+            // 시동 직후엔 블루투스가 조금 늦게 붙어서 2분 동안 위치를 받으며 확인해요. 차가 아니면(산책 등) 바로 꺼져요.
+            self.probeUntil = Date().addingTimeInterval(120)
+            self.manager.startUpdatingLocation()
+            self.checkRecentActivity()
+        }
+    }
+
+    /// 늦게 깨어난 주행: 움직임 기록에서 '자동차'가 시작된 때를 찾아 시작 시각을 되돌리고,
+    /// 주차했던 곳에서 지금까지의 직선거리만큼 더해요 (실제 달린 거리보다 많아질 수 없어요).
+    private func recoverStart(from fix: CLLocation) {
+        guard !defaults.bool(forKey: "recovered") else { return }
+        defaults.set(true, forKey: "recovered")
+        guard let trip = defaults.string(forKey: "trip_id"), let p = defaults.array(forKey: "parked_at") as? [Double], p.count == 2 else { return }
+        let begun = Date(timeIntervalSince1970: defaults.double(forKey: "started_at"))
+        let floor = max(begun.addingTimeInterval(-20 * 60), Date(timeIntervalSince1970: defaults.double(forKey: "last_trip_end")))
+        guard floor < begun else { return }
+        let meters = fix.distance(from: CLLocation(latitude: p[0], longitude: p[1]))
+        motion.queryActivityStarting(from: floor, to: begun, to: .main) { [weak self] list, _ in
+            guard let self, let list, self.defaults.string(forKey: "trip_id") == trip else { return }
+            // 지금 주행과 이어진 '자동차' 구간의 첫 시각 (걷기가 나오면 그 뒤부터)
+            var start: Date?
+            for a in list where a.confidence != .low {
+                if a.walking || a.running || a.cycling { start = nil }
+                else if a.automotive, start == nil { start = a.startDate }
+            }
+            guard let start, start >= floor, start < begun else { return }
+            let seconds = begun.timeIntervalSince(start)
+            guard seconds >= 20, meters >= 100, meters / seconds <= 110 / 3.6 else { return }
+            self.defaults.set(start.timeIntervalSince1970, forKey: "started_at")
+            self.currentMeters += meters
+            self.defaults.set(self.currentMeters, forKey: "meters")
+        }
+    }
+
     private func stopAll() {
+        unpark(); probeUntil = nil
         manager.stopMonitoringSignificantLocationChanges()
         manager.stopUpdatingLocation()
         motion.stopActivityUpdates()
@@ -179,14 +236,18 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
     private func handle(activity a: CMMotionActivity) {
         let driving = a.automotive && a.confidence != .low
         if driving {
-            // 차를 등록했으면 그 차와 연결된 주행만 기록 (버스·지하철·택시 적립 방지)
-            if !tracking, defaults.string(forKey: "car_uid") != nil {
+            // 등록한 차(또는 CarPlay)에 연결된 주행만 기록 (버스·지하철·택시 적립 방지, 안드로이드와 같은 규칙)
+            if !tracking {
                 checkCarRoute()
+                return
+            }
+            // 차 연결이 이미 끊겼으면 '자동차' 판정으로 종료 시각을 지우지 않아요 (내려서 버스로 갈아탄 경우)
+            guard carConnected else {
+                if let end = notDrivingSince, Date().timeIntervalSince(end) >= Self.endDelay { finishTrip() }
                 return
             }
             notDrivingSince = nil
             defaults.removeObject(forKey: "disconnected_at")
-            if !tracking { beginTrip() }
         } else if tracking, !carConnected, a.stationary || a.walking || a.running || a.cycling {
             let since = notDrivingSince ?? Date()
             notDrivingSince = since
@@ -214,6 +275,8 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
             defaults.set(0, forKey: "harsh_accel"); defaults.set(0, forKey: "harsh_brake")
             retryPendingUpload()
         }
+        probeUntil = nil
+        unpark()
         resumeTrip()
     }
 
@@ -235,6 +298,8 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
         let transit = Self.looksLikeTransit(meters: meters, stopsTotal: defaults.integer(forKey: "stops_total"),
                                             stopsShort: defaults.integer(forKey: "stops_short"))
         let accel = defaults.integer(forKey: "harsh_accel"), brake = defaults.integer(forKey: "harsh_brake")
+        park(at: last ?? manager.location)
+        defaults.set(endedAt.timeIntervalSince1970, forKey: "last_trip_end")
         clearTrip()
         guard meters >= Self.minMeters, seconds >= Self.minSeconds, !transit else { return }
         addLocalMeters(meters, endedAt: endedAt)
@@ -251,7 +316,7 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
     }
 
     private func clearTrip() {
-        ["trip_id", "started_at", "meters", "disconnected_at", "stops_total", "stops_short", "harsh_accel", "harsh_brake"]
+        ["trip_id", "started_at", "meters", "disconnected_at", "stops_total", "stops_short", "harsh_accel", "harsh_brake", "recovered"]
             .forEach(defaults.removeObject(forKey:))
         last = nil; speedPrev = nil; notDrivingSince = nil; currentMeters = 0; tracking = false
     }
@@ -259,11 +324,22 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
     // MARK: 위치
     nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         Task { @MainActor in
-            if !self.tracking { self.checkRecentActivity(); return }
+            if !self.tracking {
+                self.checkRecentActivity()
+                if self.tracking { return }
+                if let until = self.probeUntil, Date() >= until {
+                    self.probeUntil = nil
+                    self.manager.stopUpdatingLocation()
+                    self.park(at: locations.last)      // 차가 아니었으면 지금 있는 곳에 다시 걸어 둬요
+                } else if self.probeUntil == nil, !self.manager.monitoredRegions.contains(where: { $0.identifier == Self.parkedId }) {
+                    self.park(at: locations.last)      // 처음 켰을 때
+                }
+                return
+            }
             for fix in locations {
                 guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 50 else { continue }
                 self.detectHarsh(fix)
-                guard let prev = self.last else { self.last = fix; continue }
+                guard let prev = self.last else { self.last = fix; self.recoverStart(from: fix); continue }
                 let meters = fix.distance(from: prev)
                 let seconds = max(1, fix.timestamp.timeIntervalSince(prev.timestamp))
                 // ① GPS가 2분 넘게 끊겼다가 500m 넘게 떨어진 곳에서 다시 잡히면 (지하철·터널 순간이동) 그 구간은 버림

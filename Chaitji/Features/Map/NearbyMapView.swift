@@ -1,5 +1,4 @@
 import SwiftUI
-import MapKit
 import CoreLocation
 import SafariServices
 
@@ -8,34 +7,22 @@ import SafariServices
 struct NearbyMapView: View {
     @EnvironmentObject var router: AppRouter
     @StateObject private var model = NearbyModel()
-    @State private var region = MKCoordinateRegion(center: NearbyModel.seoul, span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03))
+    @StateObject private var camera = NaverMapCamera()
     @State private var tall = false
     @State private var detail: URL?
     @State private var moved = false
-    @State private var programmatic = false
 
     var body: some View {
         GeometryReader { geo in
             let low = geo.size.height * 0.42
             let sheetH = tall ? geo.size.height * 0.78 : low
             ZStack(alignment: .top) {
-                Map(coordinateRegion: Binding(get: { region }, set: { r in
-                    region = r
-                    if !programmatic && model.center != nil { moved = true }
-                }), showsUserLocation: true, annotationItems: Array(model.results.prefix(20))) { p in
-                    MapAnnotation(coordinate: p.coordinate) {
-                        Button { focus(p) } label: {
-                            Text(p.pin).font(.pd(13, .bold)).foregroundStyle(model.focused == p.id ? Brand.dark : .white)
-                                .padding(.horizontal, 9).padding(.vertical, 5)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(model.focused == p.id ? Brand.yellow : Brand.dark))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white, lineWidth: 2))
-                                .zIndex(model.focused == p.id ? 1 : 0)
-                        }.buttonStyle(.plain)
-                    }
-                }
+                NaverMapView(camera: camera, places: Array(model.results.prefix(20)), focused: model.focused,
+                             onPin: { focus($0) },
+                             onMoved: { if model.center != nil { moved = true } },
+                             onTapMap: { if tall { withAnimation { tall = false } } })
                 .padding(.bottom, low - 20)
                 .ignoresSafeArea(edges: .top)
-                .onTapGesture { if tall { withAnimation { tall = false } } }
 
                 VStack(alignment: .leading, spacing: 6) {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -66,7 +53,7 @@ struct NearbyMapView: View {
                         }
                     }
                     if moved {
-                        Button { model.center = region.center; Task { await search() } } label: {
+                        Button { model.center = camera.center; Task { await search() } } label: {
                             Text("↻  이 지역에서 다시 찾기").font(.pd(13.5, .bold)).foregroundStyle(.white)
                                 .padding(.horizontal, 16).padding(.vertical, 10)
                                 .background(Capsule().fill(Brand.dark).shadow(color: .black.opacity(0.2), radius: 4, y: 2))
@@ -184,20 +171,14 @@ struct NearbyMapView: View {
 
     private func fit() {
         guard let c = model.center else { return }
-        let pts = model.results.prefix(12).map(\.coordinate) + [c]
-        let lats = pts.map(\.latitude), lngs = pts.map(\.longitude)
-        let center = CLLocationCoordinate2D(latitude: (lats.min()! + lats.max()!) / 2, longitude: (lngs.min()! + lngs.max()!) / 2)
-        let span = MKCoordinateSpan(latitudeDelta: max(0.01, (lats.max()! - lats.min()!) * 1.4), longitudeDelta: max(0.01, (lngs.max()! - lngs.min()!) * 1.4))
-        programmatic = true
-        withAnimation { region = MKCoordinateRegion(center: center, span: span) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { programmatic = false; moved = false }
+        camera.showMe(model.locator.lastKnown)
+        camera.fit(model.results.prefix(12).map(\.coordinate) + [c])
+        moved = false
     }
 
     private func focus(_ p: NearbyPlace) {
         model.focused = p.id
-        programmatic = true
-        withAnimation { region.center = p.coordinate }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { programmatic = false }
+        camera.move(to: p.coordinate)
     }
 }
 
@@ -324,6 +305,9 @@ final class OneShotLocator: NSObject, CLLocationManagerDelegate {
     private var timer: Timer?
 
     override init() { super.init(); manager.delegate = self; manager.desiredAccuracy = kCLLocationAccuracyHundredMeters }
+
+    /// 지도에 파란 점으로 보여줄 마지막 위치 (권한이 없으면 nil)
+    var lastKnown: CLLocationCoordinate2D? { manager.location?.coordinate }
 
     func request(_ done: @escaping (CLLocation?) -> Void) {
         self.done = done

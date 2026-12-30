@@ -25,7 +25,7 @@ struct CarConnectView: View {
                     if let name = drive.carName { registeredCard(name) }
                     pickCard
                     permissionCard
-                    Text("블루투스를 등록하지 않아도, 운전을 시작하면 휴대폰 움직임으로 자동 인식해요. 1km 이상 달리면 주행이 끝난 뒤 알려드려요.")
+                    Text("버스·택시는 적립되지 않게, 등록한 차나 CarPlay에 연결된 주행만 기록해요. 1km 이상 달리면 주행이 끝난 뒤 알려드려요.")
                         .font(.pd(12)).foregroundStyle(Brand.muted).lineSpacing(3)
                 }
                 .padding(.horizontal, 20).padding(.vertical, 16)
@@ -44,7 +44,7 @@ struct CarConnectView: View {
             if drive.tracking { return ("🚗", "주행 기록 중", String(format: "지금까지 %.1fkm", drive.currentMeters / 1000)) }
             if !drive.hasAlways { return ("📍", "위치 '항상 허용'이 필요해요", "앱을 안 켜도 주행을 기록하려면 꼭 필요해요") }
             if drive.carConnected { return ("✅", "내 차에 연결됨", "출발하면 바로 기록을 시작해요") }
-            return ("🔵", "주행 적립 켜짐", drive.carName == nil ? "운전하면 자동으로 기록돼요" : "차에 연결되면 기록을 시작해요")
+            return ("🔵", "주행 적립 켜짐", drive.carName == nil ? "아래에서 내 차를 등록해 주세요" : "차에 연결되면 기록을 시작해요")
         }()
         return HStack(spacing: 14) {
             Text(emoji).font(.system(size: 30)).frame(width: 56, height: 56).background(Circle().fill(Brand.softYellow))

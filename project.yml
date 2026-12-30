@@ -6,7 +6,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "1.0.1"
+    MARKETING_VERSION: "1.0.2"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: "6625RDK4Y6"
     SWIFT_VERSION: "5.9"
@@ -23,6 +23,9 @@ packages:
   GoogleMobileAds:
     url: https://github.com/googleads/swift-package-manager-google-mobile-ads
     from: 12.0.0
+  NMapsMap:
+    url: https://github.com/navermaps/SPM-NMapsMap
+    from: 3.23.0
 targets:
   Chaitji:
     type: application
@@ -60,5 +63,9 @@ targets:
         product: KakaoSDKAuth
       - package: KakaoSDK
         product: KakaoSDKUser
+      - package: NMapsMap
+        product: NMapsMap
+      - package: KakaoSDK
+        product: KakaoSDKShare
       - package: GoogleMobileAds
         product: GoogleMobileAds

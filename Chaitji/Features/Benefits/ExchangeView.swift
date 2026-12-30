@@ -267,6 +267,7 @@ struct OrdersView: View {
     let orders: [RewardOrder]
     var items: [CatalogItem] = []
     @State private var toast: String?
+    @State private var big: RewardOrder?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -290,6 +291,7 @@ struct OrdersView: View {
         }
         .background(Brand.surface.ignoresSafeArea())
         .overlay(alignment: .bottom) { ToastView(text: $toast) }
+        .fullScreenCover(item: $big) { o in CouponView(order: o, item: match(o)) }
     }
 
     private func match(_ o: RewardOrder) -> CatalogItem {
@@ -334,6 +336,10 @@ struct OrdersView: View {
                     }
                 }
                 .padding(12).background(Color(hex: 0xF4F5F7)).clipShape(RoundedRectangle(cornerRadius: 12))
+                Button { big = o } label: {
+                    Text("바코드 크게 보기").font(.subheadline.bold()).foregroundStyle(Brand.ink)
+                        .frame(maxWidth: .infinity, minHeight: 46).background(Brand.yellow).clipShape(RoundedRectangle(cornerRadius: 12))
+                }.buttonStyle(.plain)
             } else if o.status != "canceled" {
                 Text("영업일 1~2일 안에 쿠폰번호를 보내드려요.").font(.caption).foregroundStyle(Brand.gray)
             }
