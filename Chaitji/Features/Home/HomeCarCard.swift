@@ -60,7 +60,7 @@ struct HomeCarCard: View {
                         }
                         Spacer(minLength: 6)
                         if let action = due.action {
-                            bluePill(action) { act(due.key) }
+                            PillButton(title: action, active: true) { act(due.key) }
                         } else if let d = due.days {
                             DdayChip(days: d, plain: true)
                         }
