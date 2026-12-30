@@ -4,7 +4,7 @@ import SwiftUI
 enum AppTab: Hashable, CaseIterable { case home, map, car, book, my }
 
 /// 혜택 전체 화면들 (홈·혜택 탭 어디서든 열 수 있음)
-enum BenefitScreen: String, Identifiable { case attendance, steps, roulette, exchange, orders, history, scratch, invite, shopping, coupons, inquiry
+enum BenefitScreen: String, Identifiable { case attendance, steps, roulette, exchange, orders, history, scratch, invite, shopping, coupons, inquiry, push
     var id: String { rawValue } }
 
 /// 탭 이동 + 혜택 화면 열기 같은 화면 간 이동
@@ -46,6 +46,9 @@ struct RootView: View {
     @StateObject private var router = AppRouter.shared
     @ObservedObject private var rewards = RewardsStore.shared
     @ObservedObject private var drive = DriveTracker.shared
+    @ObservedObject private var update = UpdateCheck.shared
+    /// 시작 화면 (스크린샷처럼 특정 화면을 바로 열 때는 건너뜀)
+    @State private var intro = !ProcessInfo.processInfo.arguments.contains { $0 == "-startTab" || $0 == "-openScreen" }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,6 +67,14 @@ struct RootView: View {
         .font(.pd(15))
         .sheet(isPresented: $session.showLogin) { LoginView() }
         .task(id: session.user?.uid) { await ProfileStore.shared.load(session.user) }
+        .task(id: session.user?.uid) { if session.isLoggedIn && !intro { await PushCenter.shared.onLogin() } }
+        .onChange(of: intro) { showing in if !showing && session.isLoggedIn { Task { await PushCenter.shared.onLogin() } } }
+        .task {
+            ReviewAsk.markOpened()
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            await UpdateCheck.shared.check()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in ReviewAsk.markOpened() }
         .sheet(isPresented: $router.showCarConnect) { CarConnectView().environmentObject(router).font(.pd(15)) }
         .sheet(isPresented: $router.showDriveSettings) { VehicleSettingsView().environmentObject(router).font(.pd(15)) }
         .fullScreenCover(item: $router.screen) { s in
@@ -75,7 +86,9 @@ struct RootView: View {
         .overlay {
             if let trip = rewards.tripPopup { TripClaimPopup(trip: trip, count: rewards.account.pendingTrips.count) }
         }
+        .overlay { if let url = update.storeURL { UpdateDialog(url: url) } }
         .overlay(alignment: .bottom) { ToastView(text: $rewards.toast).padding(.bottom, 64) }
+        .overlay { if intro { IntroSplash { withAnimation(.easeOut(duration: 0.26)) { intro = false } }.transition(.opacity) } }
         // 위치를 '항상 허용'으로 바꾸면 바로 차 등록으로 이어져요 (안드로이드와 같은 흐름)
         .onChange(of: drive.justGrantedAlways) { on in
             guard on else { return }

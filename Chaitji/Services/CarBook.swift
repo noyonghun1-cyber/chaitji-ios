@@ -190,6 +190,7 @@ final class CarBook: ObservableObject {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ["carbook-ins-30", "carbook-ins-7", "carbook-ins-1", "carbook-insp-90",
                                                                    "carbook-insp-30", "carbook-insp-7", "carbook-oil", "carbook-tire"])
+        guard PushCenter.isEnabled("carbook") else { return }
         let s = schedule
         var items: [(String, String, String, String)] = []   // id, date, title, body
         if let end = s.insuranceEnd {

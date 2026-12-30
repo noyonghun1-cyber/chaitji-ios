@@ -34,6 +34,7 @@ final class RewardsStore: ObservableObject {
         do {
             account = try await api.account()
             loaded = true
+            PushCenter.shared.update(slots: account.stepSlots)
             UserDefaults.standard.set(Int(account.balance), forKey: "cached_balance")
             if !warmed { warmed = true; api.warm(account) }
             if account.welcomeAmount > 0 { toast = "가입 축하 \(account.welcomeAmount)P가 적립됐어요!" }

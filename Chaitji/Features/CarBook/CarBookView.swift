@@ -127,12 +127,12 @@ struct CarBookView: View {
             HStack(spacing: 8) {
                 ForEach([CarBook.Kind.fuel, .charge, .repair, .wash, .etc]) { k in
                     Button { editing = EntryDraft(preset: k) } label: {
-                        VStack(spacing: 3) {
-                            Text(k == .etc ? "＋" : k.emoji)
-                            Text(k == .etc ? "기타" : k.label)
+                        VStack(spacing: 6) {
+                            Text(k == .etc ? "＋" : k.emoji).font(.pd(22, .bold)).frame(height: 27)
+                            Text(k == .etc ? "기타" : k.label).font(.pd(13, .bold))
                         }
-                        .font(.pd(12.5, .bold)).foregroundStyle(Brand.text)
-                        .frame(maxWidth: .infinity).padding(.vertical, 10).box(Brand.page, 12)
+                        .foregroundStyle(Brand.text)
+                        .frame(maxWidth: .infinity).padding(.vertical, 12).box(Brand.page, 14)
                     }.buttonStyle(.plain).accessibilityLabel("\(k.label) 기록")
                 }
             }.padding(.top, 16)

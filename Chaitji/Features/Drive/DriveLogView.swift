@@ -136,22 +136,16 @@ struct DriveLogView: View {
 
     // MARK: 운전 등급표
     private var gradeCard: some View {
-        let rows: [(String, String, String)] = [
-            ("1등급", "0~3회 · 95~100점", "100%"),
-            ("2등급", "4~8회 · 85~94점", "75%"),
-            ("3등급", "9~16회 · 70~84점", "50%"),
-            ("4등급", "17회 이상 · 0~69점", "25%"),
-        ]
+        let rows = [("1등급", "100%"), ("2등급", "75%"), ("3등급", "50%"), ("4등급", "25%")]
         return VStack(alignment: .leading, spacing: 0) {
             Text("운전 등급별 적립").font(.pd(16, .heavy)).foregroundStyle(Brand.text)
-            Text("22km마다 급가속·급감속 횟수로 등급이 정해져요. 부드럽게 달릴수록 포인트가 많아요.")
+            Text("오늘도 안전운전하세요! 주행에 따라 등급이 매겨지고, 등급이 높을수록 포인트가 더 쌓여요.")
                 .font(.pd(13)).foregroundStyle(Brand.muted).lineSpacing(3).padding(.top, 6).padding(.bottom, 6)
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                 HStack(spacing: 12) {
                     GradeChip(grade: i + 1, text: r.0, size: 13)
-                    Text(r.1).font(.pd(14)).foregroundStyle(Brand.text)
                     Spacer()
-                    Text(r.2).font(.pd(14, .heavy)).foregroundStyle(Brand.text)
+                    Text("포인트 \(r.1)").font(.pd(14, .heavy)).foregroundStyle(Brand.text)
                 }.padding(.vertical, 9)
             }
         }
@@ -166,7 +160,7 @@ struct DriveLogView: View {
             if trips.isEmpty {
                 let noCar = drive.carName == nil && !drive.ready
                 note(noCar ? "아직 주행 기록이 없어요\n내 차를 연결하면 달린 만큼 포인트가 쌓여요"
-                           : "아직 주행 기록이 없어요\n1km 이상 달려 보세요",
+                           : "아직 주행 기록이 없어요\n내 차에 연결해서 1km 이상 달려 보세요",
                      noCar ? "내 차 연결하기" : nil) { connectCar() }
             } else {
                 LazyVStack(alignment: .leading, spacing: 8) {

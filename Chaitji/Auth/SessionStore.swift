@@ -113,6 +113,7 @@ final class SessionStore: NSObject, ObservableObject {
 
     // MARK: 로그아웃 / 탈퇴 (App Store 5.1.1(v) 필수)
     func signOut() {
+        PushCenter.shared.onLogout()
         try? Auth.auth().signOut()
         GIDSignIn.sharedInstance.signOut()
         UserApi.shared.logout { _ in }
@@ -122,6 +123,7 @@ final class SessionStore: NSObject, ObservableObject {
         await run {
             try await MyRepository().deleteMyData()
             try await Auth.auth().currentUser?.delete()
+            PushCenter.shared.onLogout()
         }
     }
 

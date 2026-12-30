@@ -324,6 +324,7 @@ final class DriveTracker: NSObject, ObservableObject, CLLocationManagerDelegate 
     // MARK: 위치
     nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         Task { @MainActor in
+            PushCenter.shared.checkSteps()
             if !self.tracking {
                 self.checkRecentActivity()
                 if self.tracking { return }

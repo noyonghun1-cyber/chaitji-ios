@@ -20,6 +20,7 @@ struct BenefitScreenView: View {
             case .shopping: ShoppingView()
             case .coupons: DealsView()
             case .inquiry: InquiryView()
+            case .push: PushSettingsView()
             }
         }
         .overlay(alignment: .bottom) { ToastView(text: $store.toast).padding(.bottom, 40) }
@@ -260,7 +261,9 @@ struct AttendanceScreen: View {
             let title = r.restored ? "연속 \(r.streak)일\n기록을 지켰어요!" : r.streak <= 1 ? "오늘부터 새롭게\n1일차 시작!" : "연속 \(r.streak)일째\n출석 성공!"
             let note = r.bonus > 0 ? "출석 \(r.amount)P + 연속 보너스 \(r.bonus)P\n모두 적립됐어요!"
                 : r.streak <= 1 ? "시작이 반이에요!\n오늘 \(r.amount)P가 적립됐어요" : "꾸준함이 최고예요!\n오늘 \(r.amount)P가 적립됐어요"
-            withAnimation { popup = RewardPopup(title: title, art: .confetti, note: note) }
+            withAnimation { popup = RewardPopup(title: title, art: .confetti, note: note, onSecondary: {
+                Task { try? await Task.sleep(nanoseconds: 600_000_000); ReviewAsk.maybeAsk() }
+            }) }
         }
     }
 

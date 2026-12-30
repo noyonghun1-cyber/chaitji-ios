@@ -23,6 +23,10 @@ struct MyView: View {
                 Text("마이").font(.pd(24, .heavy)).foregroundStyle(Brand.text).padding(.leading, 4).padding(.top, 14).padding(.bottom, 16)
                 profileCard
                 pointsCard.padding(.top, 12)
+                HStack(spacing: 10) {
+                    shop("ic3d_gift", "교환소", "상품권 바꾸기", main: true) { router.screen = .exchange }
+                    shop("ic3d_box", "내 상품함", "받은 상품권", main: false) { if session.requireLogin() { router.screen = .orders } }
+                }.padding(.top, 12)
 
                 section("내 차 · 주행", [
                     row("car", "내 차 관리", drive.carName ?? "등록 안 됨") {
@@ -32,15 +36,15 @@ struct MyView: View {
                     row("bolt", "주행 적립 설정", drive.isEnabled ? "켜짐" : "꺼짐") { if session.requireLogin() { sheet = .vehicle } },
                 ])
                 section("알림 · 설정", [
-                    row("gift", "푸시 알림 설정", nil) { openSettings() },
+                    row("🔔", "푸시 알림 설정", nil) { router.screen = .push },
                     row("tv", "광고 개인정보 선택", nil) { openSettings() },
                 ])
                 section("고객 안내", [
-                    row("gift", "의견·문의하기", nil) { if session.requireLogin() { router.screen = .inquiry } },
-                    row("calendar", "공지사항", nil) { open("/notice/") },
-                    row("ticket", "자주 묻는 질문", nil) { open("/faq/") },
-                    row("voucher", "이용약관", nil) { open("/terms/") },
-                    row("store", "개인정보처리방침", nil) { open("/privacy-policy/") },
+                    row("ic3d_chat", "의견·문의하기", nil) { if session.requireLogin() { router.screen = .inquiry } },
+                    row("📢", "공지사항", nil) { open("/notice/") },
+                    row("❓", "자주 묻는 질문", nil) { open("/faq/") },
+                    row("📄", "이용약관", nil) { open("/terms/") },
+                    row("🔒", "개인정보처리방침", nil) { open("/privacy-policy/") },
                 ])
                 if session.isLoggedIn {
                     Text("계정").font(.pd(14, .bold)).foregroundStyle(Brand.muted).padding(.leading, 4).padding(.top, 22).padding(.bottom, 8)
@@ -90,38 +94,43 @@ struct MyView: View {
                 Text(session.isLoggedIn ? "오늘도 안전 운전하세요" : "로그인하고 포인트를 모아 보세요").font(.pd(13)).foregroundStyle(Brand.muted)
             }
             Spacer(minLength: 6)
-            PillButton(title: session.isLoggedIn ? "닉네임 변경" : "로그인", active: true) {
-                if session.isLoggedIn { sheet = .profile } else { session.showLogin = true }
-            }
+            Button { if session.isLoggedIn { sheet = .profile } else { session.showLogin = true } } label: {
+                Text(session.isLoggedIn ? "닉네임 변경" : "로그인").font(.pd(14, .bold))
+                    .foregroundStyle(session.isLoggedIn ? Color(hex: 0x5B6574) : Brand.dark)
+                    .padding(.horizontal, 14).frame(minHeight: 40).box(session.isLoggedIn ? Color(hex: 0xF0F2F5) : Brand.yellow, 12)
+            }.buttonStyle(.plain)
         }
         .padding(.horizontal, 18).padding(.vertical, 18).box(.white, 20)
     }
 
     private var pointsCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("보유 포인트").font(.pd(13)).foregroundStyle(Color(hex: 0x9AA3AF))
-                    Text(session.isLoggedIn ? store.account.balance.pointText : "—").font(.pd(28, .heavy)).foregroundStyle(.white)
-                }
-                Spacer()
-                Button { router.screen = .exchange } label: {
-                    Text("교환하기").font(.pd(14, .bold)).foregroundStyle(Brand.dark)
-                        .padding(.horizontal, 16).frame(height: 40).background(Capsule().fill(Brand.yellow))
-                }.buttonStyle(.plain)
+        HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("보유 포인트").font(.pd(13)).foregroundStyle(Color(hex: 0x9AA3AF))
+                Text(session.isLoggedIn ? store.account.balance.pointText : "— P").font(.pd(26, .heavy)).foregroundStyle(.white)
             }
-            HStack(spacing: 0) {
-                link("포인트 내역") { if session.requireLogin() { router.screen = .history } }
-                Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 16)
-                link("내 상품함") { if session.requireLogin() { router.screen = .orders } }
-            }.padding(.top, 16)
+            Spacer()
+            Button { if session.requireLogin() { router.screen = .history } } label: {
+                Text("포인트 내역").font(.pd(14, .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 10).box(Color(hex: 0x232B38), 12)
+            }.buttonStyle(.plain)
         }
-        .padding(18).box(Brand.dark, 20)
+        .padding(.horizontal, 20).padding(.vertical, 18).box(Brand.dark, 20)
     }
 
-    private func link(_ title: String, _ action: @escaping () -> Void) -> some View {
+    /// 교환소 · 내 상품함 큰 버튼
+    private func shop(_ icon: String, _ title: String, _ note: String, main: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title + " ›").font(.pd(14, .bold)).foregroundStyle(Color(hex: 0xD6DBE3)).frame(maxWidth: .infinity, minHeight: 32)
+            HStack(spacing: 10) {
+                Image(icon).resizable().scaledToFit().frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.pd(16, .heavy)).foregroundStyle(Brand.text).lineLimit(1)
+                    Text(note).font(.pd(12)).foregroundStyle(main ? Color(hex: 0x5C4600) : Brand.muted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 16).box(main ? Brand.yellow : .white, 20)
+            .contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 
@@ -139,7 +148,11 @@ struct MyView: View {
                     if i > 0 { Rectangle().fill(Color(hex: 0xEEF0F3)).frame(height: 1).padding(.leading, 64) }
                     Button(action: r.action) {
                         HStack(spacing: 12) {
-                            Emo(r.emo, 30).frame(width: 40, height: 40).box(Color(hex: 0xF3F5F8), 12)
+                            Group {
+                                if r.emo.hasPrefix("ic3d_") { Image(r.emo).resizable().scaledToFit().frame(width: 28, height: 28) }
+                                else if r.emo.allSatisfy(\.isASCII) { Emo(r.emo, 28) }
+                                else { Text(r.emo).font(.system(size: 20)) }
+                            }.frame(width: 40, height: 40).box(Color(hex: 0xF3F5F8), 12)
                             Text(r.title).font(.pd(16, .bold)).foregroundStyle(Brand.text)
                             Spacer()
                             if let v = r.value { Text(v).font(.pd(14)).foregroundStyle(Brand.muted) }
