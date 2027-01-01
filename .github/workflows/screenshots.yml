@@ -56,6 +56,12 @@ jobs:
             kill $CP 2>/dev/null || true
             grep -a -A3 "PUPPY" puppy.txt || true
           fi
+          if want popup; then
+            xcrun simctl terminate $UDID com.chaitji.app || true
+            xcrun simctl launch $UDID com.chaitji.app -startTab home -inviteBanner -noATT
+            sleep 20
+            xcrun simctl io $UDID screenshot store-screenshots/invite-popup.png
+          fi
           if want update; then
             xcrun simctl terminate $UDID com.chaitji.app || true
             xcrun simctl launch $UDID com.chaitji.app -startTab home -noATT -forceUpdate; sleep 12
