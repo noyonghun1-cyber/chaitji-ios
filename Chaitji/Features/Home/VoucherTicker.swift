@@ -11,15 +11,11 @@ struct VoucherTicker: View {
     @State private var anchor = Date()
     @State private var dragging = false
     @State private var dragX: CGFloat = 0
-    /// 손가락이 마지막으로 움직인 때 (이 직후의 탭은 무시)
-    @State private var movedAt = Date.distantPast
-    /// 세로 스크롤에 손가락을 뺏겨 onEnded 가 안 불려도 저절로 false 로 돌아와요
-    @GestureState private var touching = false
 
     private static let speed: CGFloat = 40
     private static let cardWidth: CGFloat = 168
     private static let gap: CGFloat = 10
-    private static let height: CGFloat = 206
+    private static let height: CGFloat = 256
 
     var body: some View {
         let loops = items.count >= 3
@@ -33,10 +29,8 @@ struct VoucherTicker: View {
                     HStack(spacing: Self.gap) {
                         ForEach(0..<(loops ? 2 : 1), id: \.self) { copy in
                             ForEach(items) { item in
-                                // Button 은 위아래로 밀다가 손을 떼도 눌려서, 움직이지 않은 '톡' 만 받아요
                                 VoucherCard(item: item)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { if Date().timeIntervalSince(movedAt) > 0.35 { onOpen(item) } }
+                                    .accessibilityElement(children: .combine)
                                     .accessibilityAddTraits(.isButton)
                                     .accessibilityAction { onOpen(item) }
                                     .id("\(copy)-\(item.id)")
@@ -50,28 +44,31 @@ struct VoucherTicker: View {
                 }
             }
             .clipped()
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 6)
-                    .updating($touching) { _, on, _ in on = true }
-                    .onChanged { v in
-                        movedAt = Date()
+            // SwiftUI 끌기 손짓은 위아래 화면 스크롤을 막아서, 옆으로 밀 때만 시작하는 아이폰 기본 손짓을 써요
+            .overlay {
+                TickerTouch(
+                    onTap: { x in
+                        // 누른 자리의 카드 찾기 (카드 사이 빈틈은 무시)
+                        guard !items.isEmpty else { return }
+                        let pos = x - 16 + (loops ? wrap(offset(at: Date()), setWidth) : 0)
+                        let step = Self.cardWidth + Self.gap
+                        guard pos >= 0, pos.truncatingRemainder(dividingBy: step) <= Self.cardWidth else { return }
+                        let i = Int(pos / step)
+                        guard i < items.count * (loops ? 2 : 1) else { return }
+                        onOpen(items[i % items.count])
+                    },
+                    onDrag: { dx in
                         guard loops else { return }
-                        if !dragging {
-                            // 위아래로 미는 손짓은 화면 스크롤에 맡기고, 옆으로 밀 때만 띠를 잡아요
-                            guard abs(v.translation.width) > abs(v.translation.height) else { return }
-                            base = offset(at: Date()); dragging = true
-                        }
-                        dragX = v.translation.width
-                    }
-            )
-            .onChange(of: touching) { on in
-                guard !on else { return }
-                movedAt = Date()
-                guard dragging else { return }
-                base = wrap(base - dragX, setWidth)
-                dragX = 0; dragging = false
-                anchor = Date().addingTimeInterval(2.5)
+                        if !dragging { base = offset(at: Date()); dragging = true }
+                        dragX = dx
+                    },
+                    onEnd: {
+                        guard dragging else { return }
+                        base = wrap(base - dragX, setWidth)
+                        dragX = 0; dragging = false
+                        anchor = Date().addingTimeInterval(2.5)
+                    })
+                    .accessibilityHidden(true)
             }
             .onChange(of: paused) { p in
                 base = offset(at: Date())
@@ -89,5 +86,41 @@ struct VoucherTicker: View {
         guard w > 0 else { return 0 }
         let r = x.truncatingRemainder(dividingBy: w)
         return r < 0 ? r + w : r
+    }
+}
+
+/// 톡 누르기와 옆으로 밀기만 받고, 위아래로 미는 손짓은 화면 스크롤에 그대로 넘겨요
+private struct TickerTouch: UIViewRepresentable {
+    let onTap: (CGFloat) -> Void
+    let onDrag: (CGFloat) -> Void
+    let onEnd: () -> Void
+
+    func makeCoordinator() -> C { C(self) }
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView()
+        v.backgroundColor = .clear
+        v.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(C.tap(_:))))
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(C.pan(_:)))
+        pan.delegate = context.coordinator
+        v.addGestureRecognizer(pan)
+        return v
+    }
+    func updateUIView(_ v: UIView, context: Context) { context.coordinator.parent = self }
+
+    final class C: NSObject, UIGestureRecognizerDelegate {
+        var parent: TickerTouch
+        init(_ parent: TickerTouch) { self.parent = parent }
+        @objc func tap(_ g: UITapGestureRecognizer) { parent.onTap(g.location(in: g.view).x) }
+        @objc func pan(_ g: UIPanGestureRecognizer) {
+            switch g.state {
+            case .began, .changed: parent.onDrag(g.translation(in: g.view).x)
+            default: parent.onEnd()
+            }
+        }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return true }
+            let v = pan.velocity(in: pan.view)
+            return abs(v.x) > abs(v.y)
+        }
     }
 }

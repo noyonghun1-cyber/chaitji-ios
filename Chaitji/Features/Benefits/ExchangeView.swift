@@ -161,12 +161,12 @@ struct ExchangeView: View {
         return VStack(alignment: .leading, spacing: 3) {
             ZStack {
                 RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0xF4F5F7))
-                VoucherArt(item: item).frame(height: item.imageUrl == nil ? 92 : 136).padding(.horizontal, item.imageUrl == nil ? 14 : 0)
+                VoucherArt(item: item).frame(maxHeight: item.imageUrl == nil ? 92 : .infinity).padding(.horizontal, item.imageUrl == nil ? 14 : 0)
                 if item.soldOut {
                     Text("품절").font(.footnote.bold()).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color(hex: 0x141A24, alpha: 0.5)).clipShape(RoundedRectangle(cornerRadius: 16))
                 }
-            }.frame(height: 136)
+            }.aspectRatio(1, contentMode: .fit)
             Text(item.brand).font(.caption).foregroundStyle(Brand.gray).padding(.top, 7)
             Text(item.title).font(.subheadline.bold()).foregroundStyle(Brand.ink).lineLimit(2)
             Text("\(item.points.ko) P").font(.subheadline.heavy()).foregroundStyle(Brand.ink)
@@ -232,7 +232,7 @@ struct VoucherArt: View {
             AsyncImage(url: url) { phase in
                 switch phase {
                 case .success(let img):
-                    ZStack { Color.white; img.resizable().scaledToFit().padding(4) }
+                    ZStack { Color.white; img.resizable().scaledToFit() }
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 case .failure: brandCard
                 default: ZStack { Color.white; ProgressView() }.clipShape(RoundedRectangle(cornerRadius: 10))

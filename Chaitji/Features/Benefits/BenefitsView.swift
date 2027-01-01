@@ -60,7 +60,7 @@ struct BenefitShortcuts: View {
     }
 }
 
-/// 안드로이드 인기 상품권 카드 (폭 168, 위 118 파스텔 + 이미지/이모지)
+/// 인기 상품권 카드 (폭 168, 위 168 정사각형에 상품 사진을 꽉 차게, 사진이 없으면 파스텔 + 이모지)
 struct VoucherCard: View {
     let item: CatalogItem
     var body: some View {
@@ -71,7 +71,7 @@ struct VoucherCard: View {
                 if let url = item.imageUrl {
                     AsyncImage(url: url) { img in ZStack { Color.white; img.resizable().scaledToFit() } } placeholder: { Color.clear }
                 }
-            }.frame(height: 118).clipped()
+            }.frame(width: 168, height: 168).clipped()
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.brand).font(.pd(12)).foregroundStyle(Brand.muted).lineLimit(1)
                 Text(item.title.replacingOccurrences(of: "모바일상품권", with: "모바일상품권 ").replacingOccurrences(of: "  ", with: " "))
