@@ -95,5 +95,5 @@ extension Int64 {
 
 /// 아이폰 지역 설정과 상관없이 숫자는 한국식(1,090)으로 보여줘요
 extension BinaryInteger {
-    var ko: String { formatted(.number.locale(Locale(identifier: "ko_KR"))) }
+    var ko: String { formatted(IntegerFormatStyle<Self>().locale(Locale(identifier: "ko_KR"))) }
 }
