@@ -8,6 +8,10 @@ struct StepSlot: Identifiable, Hashable {
     var id: String; var points: Int64; var claimed: Bool
     /// 하루 중 분 (예: 7시 30분 = 450)
     var startMinute: Int, endMinute: Int
+    /// 받은 뒤 광고를 보면 더 받는 포인트 (하루3번 10P + 광고 10P)
+    var adPoints: Int64 = 0
+    var adClaimed = false
+    var adLeft: Bool { claimed && !adClaimed && adPoints > 0 }
     func isOpen(_ m: Int) -> Bool { m >= startMinute && m < endMinute }
     var startText: String { Self.clock(startMinute) }
     var rangeText: String { "\(Self.clock(startMinute))~\(Self.clock(endMinute))" }
@@ -23,6 +27,8 @@ struct PendingTrip: Identifiable, Hashable {
     var endedAt: Date; var points: Int64; var expiresAt: Date
     /// 1~4등급, 0 = 운전 점수 없이 기록된 주행
     var grade = 0; var score: Int?; var harshAccel: Int?; var harshBrake: Int?
+    /// 광고를 보면 더 받는 포인트 (서버가 정함, 최대 20P). 0이면 광고 버튼을 숨겨요.
+    var adBonus: Int64 = 0
     var km: Double { Double(distanceMeters) / 1000 }
 }
 
@@ -31,8 +37,9 @@ struct TripLog: Identifiable, Hashable {
     var id: String; var distanceMeters: Int; var durationSec: Int
     var startedAt: Date?; var endedAt: Date; var points: Int64; var status: String; var doubled: Bool
     var grade: Int; var score: Int?; var harshAccel: Int?; var harshBrake: Int?; var expiresAt: Date
+    var bonusPoints: Int64 = 0
     var km: Double { Double(distanceMeters) / 1000 }
-    var claimedPoints: Int64 { doubled ? points * 2 : points }
+    var claimedPoints: Int64 { points + bonusPoints }
     var pending: PendingTrip {
         PendingTrip(id: id, distanceMeters: distanceMeters, durationSec: durationSec, endedAt: endedAt, points: points,
                     expiresAt: expiresAt, grade: grade, score: score, harshAccel: harshAccel, harshBrake: harshBrake)
@@ -57,6 +64,8 @@ struct RewardAccount {
     // 룰렛
     var rouletteEnabled = false, roulettePrizes: [Int64] = [], rouletteSpun = false, rouletteAmount: Int64 = 0
     var rouletteBonusEnabled = false, rouletteBonusSpun = false, rouletteBonusAmount: Int64 = 0
+    /// 룰렛 확률표 (서버 값 그대로)
+    var rouletteOdds: [ScratchState.Odds] = []
     // 주행
     var drivingEnabled = false, driveMetersToday = 0, drivePointsPer22km: Int64 = 16, driveDailyCap: Int64 = 50
     var pendingTrips: [PendingTrip] = []
@@ -80,13 +89,15 @@ struct RewardAccount {
         stepsEnabled = j.bool("stepsEnabled") && !stepTiers.isEmpty
         stepSlots = j.objects("stepSlots").map { StepSlot(id: $0.str("id"), points: $0.i64("points"), claimed: $0.bool("claimed"),
                                                               startMinute: $0.has("startMinute") ? $0.int("startMinute") : $0.int("start") * 60,
-                                                              endMinute: $0.has("endMinute") ? $0.int("endMinute") : $0.int("end") * 60) }
+                                                              endMinute: $0.has("endMinute") ? $0.int("endMinute") : $0.int("end") * 60,
+                                                              adPoints: $0.i64("adPoints"), adClaimed: $0.bool("adClaimed")) }
         adsEnabled = j.bool("adsEnabled"); adPoints = j.i64("adPoints"); adDailyLimit = j.int("adDailyLimit")
         adCount = j.int("adCount"); adMinIntervalSeconds = j.int("adMinIntervalSeconds")
         rouletteEnabled = j.bool("rouletteEnabled"); roulettePrizes = ((d["roulettePrizes"] as? [NSNumber]) ?? []).map(\.int64Value)
         rouletteSpun = j.bool("rouletteSpun"); rouletteAmount = j.i64("rouletteAmount")
         rouletteBonusEnabled = j.bool("rouletteBonusEnabled"); rouletteBonusSpun = j.bool("rouletteBonusSpun")
         rouletteBonusAmount = j.i64("rouletteBonusAmount")
+        rouletteOdds = j.objects("rouletteOdds").map { .init(points: $0.i64("points"), percent: $0.double("percent")) }
         drivingEnabled = j.bool("drivingEnabled"); driveMetersToday = j.int("driveMetersToday")
         if j.has("drivePointsPer22km") { drivePointsPer22km = j.i64("drivePointsPer22km") }
         if j.has("driveDailyCap") { driveDailyCap = j.i64("driveDailyCap") }
@@ -94,7 +105,7 @@ struct RewardAccount {
             PendingTrip(id: $0.str("id"), distanceMeters: $0.int("distanceMeters"), durationSec: $0.int("durationSec"),
                         endedAt: $0.date("endedAt"), points: $0.i64("points"), expiresAt: $0.date("expiresAt"),
                         grade: $0.int("grade"), score: $0.optInt("score"),
-                        harshAccel: $0.optInt("harshAccel"), harshBrake: $0.optInt("harshBrake"))
+                        harshAccel: $0.optInt("harshAccel"), harshBrake: $0.optInt("harshBrake"), adBonus: $0.i64("adBonus"))
         }
         welcomeAmount = j.i64("welcomeAmount"); warmSupported = j.bool("warmSupported")
         entries = j.objects("transactions").compactMap { t in
@@ -142,7 +153,9 @@ struct RewardsAPI {
     }
 
     func account(cursor: String? = nil) async throws -> RewardAccount {
-        RewardAccount(try await call("rewardsGetAccount", cursor.map { ["cursor": $0] } ?? [:]))
+        var data: [String: Any] = ["split": true]
+        if let cursor { data["cursor"] = cursor }
+        return RewardAccount(try await call("rewardsGetAccount", data))
     }
     func claimAttendance(restore: Bool = false) async throws -> [String: Any] {
         try await call("rewardsClaimAttendance", restore ? ["restore": true] : [:])
@@ -150,8 +163,9 @@ struct RewardsAPI {
     func claimSteps(tier: Int, steps: Int) async throws -> [String: Any] {
         try await call("rewardsClaimSteps", ["tier": tier, "steps": steps])
     }
-    func claimStepSlot(_ slot: String, restore: Bool = false) async throws -> [String: Any] {
-        try await call("rewardsClaimStepSlot", ["slot": slot, "restore": restore])
+    /// restore·ad 는 보상형 광고를 끝까지 본 뒤에만 true
+    func claimStepSlot(_ slot: String, restore: Bool = false, ad: Bool = false) async throws -> [String: Any] {
+        try await call("rewardsClaimStepSlot", ["slot": slot, "restore": restore, "split": true, "ad": ad])
     }
     func claimAd() async throws -> [String: Any] { try await call("rewardsClaimAd") }
     func spinRoulette(bonus: Bool = false) async throws -> [String: Any] {
@@ -164,9 +178,9 @@ struct RewardsAPI {
                                              "endedAt": Int64(endedAt.timeIntervalSince1970 * 1000),
                                              "harshAccel": harshAccel, "harshBrake": harshBrake])
     }
-    /// double: 보상형 광고를 끝까지 본 뒤에만 true (서버가 2배 적립)
-    func claimTrip(_ id: String, double: Bool = false) async throws -> [String: Any] {
-        try await call("rewardsClaimTrip", double ? ["tripId": id, "double": true] : ["tripId": id])
+    /// adBonus: 보상형 광고를 끝까지 본 뒤에만 true (서버가 추가분을 더해 적립)
+    func claimTrip(_ id: String, adBonus: Bool = false) async throws -> [String: Any] {
+        try await call("rewardsClaimTrip", adBonus ? ["tripId": id, "adBonus": true] : ["tripId": id])
     }
 
     func listTrips() async throws -> [TripLog] {
@@ -180,7 +194,8 @@ struct RewardsAPI {
                            startedAt: started > 0 ? $0.date("startedAt") : nil, endedAt: $0.date("endedAt"),
                            points: $0.i64("points"), status: status.isEmpty ? "pending" : status, doubled: $0.bool("doubled"),
                            grade: $0.int("grade"), score: $0.optInt("score"),
-                           harshAccel: $0.optInt("harshAccel"), harshBrake: $0.optInt("harshBrake"), expiresAt: $0.date("expiresAt"))
+                           harshAccel: $0.optInt("harshAccel"), harshBrake: $0.optInt("harshBrake"), expiresAt: $0.date("expiresAt"),
+                           bonusPoints: $0.has("bonusPoints") ? $0.i64("bonusPoints") : $0.bool("doubled") ? $0.i64("points") : 0)
         }
     }
 

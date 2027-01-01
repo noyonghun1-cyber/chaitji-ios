@@ -213,8 +213,8 @@ struct DriveLogView: View {
             }
         } else if t.status == "claimed" {
             VStack(alignment: .trailing, spacing: 2) {
-                Text("+\(t.claimedPoints.formatted())P").font(.pd(15, .heavy)).foregroundStyle(Color(hex: 0x1F6FEB))
-                if t.doubled { Text("광고 2배").font(.pd(11, .bold)).foregroundStyle(Color(hex: 0x1F6FEB)) }
+                Text("+\(t.claimedPoints.ko)P").font(.pd(15, .heavy)).foregroundStyle(Color(hex: 0x1F6FEB))
+                if t.doubled || t.bonusPoints > 0 { Text(t.doubled ? "광고 2배" : "광고 보너스").font(.pd(11, .bold)).foregroundStyle(Color(hex: 0x1F6FEB)) }
             }
         } else if t.status == "capped" {
             Text("오늘 한도\n도달").font(.pd(12, .bold)).foregroundStyle(Brand.muted).multilineTextAlignment(.trailing)
@@ -317,7 +317,7 @@ struct MyCarPanel: View {
                 Text("🚗 \(String(format: "%.1f", trip.km).replacingOccurrences(of: ".0", with: ""))km 주행 완료!")
                     .font(.pd(20, .bold)).foregroundStyle(Brand.text).padding(.top, 10)
                 Text(detail(trip, more: trips.count - 1)).font(.pd(13)).foregroundStyle(Brand.muted).padding(.top, 4)
-                YellowButton(title: "\(trip.points.formatted())P 받기", enabled: !store.busy.contains("trip-\(trip.id)")) {
+                YellowButton(title: "\(trip.points.ko)P 받기", enabled: !store.busy.contains("trip-\(trip.id)")) {
                     withAnimation { store.tripPopup = trip }
                 }.padding(.top, 14)
             }

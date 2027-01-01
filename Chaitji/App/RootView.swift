@@ -4,7 +4,7 @@ import SwiftUI
 enum AppTab: Hashable, CaseIterable { case home, map, car, book, my }
 
 /// 혜택 전체 화면들 (홈·혜택 탭 어디서든 열 수 있음)
-enum BenefitScreen: String, Identifiable { case attendance, steps, roulette, exchange, orders, history, scratch, invite, shopping, coupons, inquiry, push
+enum BenefitScreen: String, Identifiable { case attendance, steps, roulette, exchange, orders, history, scratch, invite, shopping, coupons, inquiry, push, puppy
     var id: String { rawValue } }
 
 /// 탭 이동 + 혜택 화면 열기 같은 화면 간 이동
@@ -49,6 +49,29 @@ struct RootView: View {
     @ObservedObject private var update = UpdateCheck.shared
     /// 시작 화면 (스크린샷처럼 특정 화면을 바로 열 때는 건너뜀)
     @State private var intro = !ProcessInfo.processInfo.arguments.contains { $0 == "-startTab" || $0 == "-openScreen" }
+
+    /// 친구초대 배너 창 (계정마다 한 번)
+    @State private var inviteBanner = false
+    /// 알림을 눌러 들어온 이번 방문에는 띄우지 않아요
+    @State private var bannerSkip = false
+
+    private var bannerKey: String { "\(session.user?.uid ?? "guest")|\(intro)|\(router.tab == .home)|\(router.screen == nil)" }
+
+    /// 시작 화면·업데이트 확인이 먼저. 로그인한 사람은 서버 응답을 10초까지 기다리고, 다른 창이 떠 있으면 띄우지 않아요.
+    private func offerInviteBanner() async {
+        guard !intro, !ProcessInfo.processInfo.arguments.contains(where: { $0 == "-startTab" || $0 == "-openScreen" }) || ProcessInfo.processInfo.arguments.contains("-inviteBanner") else { return }
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        var tries = 0
+        while session.isLoggedIn && !rewards.loaded && tries < 10 {
+            tries += 1; try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        let uid = session.user?.uid ?? "guest"
+        guard !Task.isCancelled, !inviteBanner, !bannerSkip, router.tab == .home, router.screen == nil, !session.showLogin,
+              !router.showCarConnect, !router.showDriveSettings, !router.showLocationGuide, !router.showInsurance,
+              rewards.tripPopup == nil, rewards.notice == nil, update.storeURL == nil, InviteWelcomeDialog.shouldShow(uid: uid) else { return }
+        InviteWelcomeDialog.markSeen(uid: uid)
+        withAnimation { inviteBanner = true }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -95,7 +118,17 @@ struct RootView: View {
             if let trip = rewards.tripPopup { TripClaimPopup(trip: trip, count: rewards.account.pendingTrips.count) }
         }
         .overlay { if let n = rewards.notice { RewardPopupView(spec: n) { withAnimation { rewards.notice = nil } } } }
+        .overlay {
+            if inviteBanner {
+                InviteWelcomeDialog(onInvite: {
+                    withAnimation { inviteBanner = false }
+                    if session.requireLogin() { router.screen = .invite }
+                }, onClose: { withAnimation { inviteBanner = false } })
+            }
+        }
         .overlay { if let url = update.storeURL { UpdateDialog(url: url) } }
+        .task(id: bannerKey) { await offerInviteBanner() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in bannerSkip = false }
         .overlay(alignment: .bottom) { ToastView(text: $rewards.toast).padding(.bottom, 64) }
         .overlay { if intro { IntroSplash { withAnimation(.easeOut(duration: 0.26)) { intro = false } }.transition(.opacity) } }
         // 위치를 '항상 허용'으로 바꾸면 바로 차 등록으로 이어져요 (안드로이드와 같은 흐름)
@@ -106,7 +139,9 @@ struct RootView: View {
             router.showLocationGuide = false
             Task { try? await Task.sleep(nanoseconds: 600_000_000); router.showCarConnect = true }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openedFromPush)) { _ in bannerSkip = true; inviteBanner = false }
         .onReceive(NotificationCenter.default.publisher(for: .openTrips)) { _ in
+            bannerSkip = true; inviteBanner = false
             router.tab = .car
             Task {
                 await rewards.load()

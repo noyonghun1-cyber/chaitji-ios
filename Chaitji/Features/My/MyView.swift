@@ -107,7 +107,7 @@ struct MyView: View {
         HStack {
             VStack(alignment: .leading, spacing: 6) {
                 Text("보유 포인트").font(.pd(13)).foregroundStyle(Color(hex: 0x9AA3AF))
-                Text(session.isLoggedIn ? store.account.balance.pointText : "— P").font(.pd(26, .heavy)).foregroundStyle(.white)
+                Text(!session.isLoggedIn ? "로그인 전" : store.loaded || store.account.balance > 0 ? store.account.balance.pointText : "확인 중").font(.pd(26, .heavy)).foregroundStyle(.white)
             }
             Spacer()
             Button { if session.requireLogin() { router.screen = .history } } label: {

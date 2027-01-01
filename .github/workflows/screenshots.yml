@@ -42,7 +42,7 @@ jobs:
             sleep 25
             xcrun simctl io $UDID screenshot store-screenshots/$t.png
           done
-          for s in roulette attendance steps scratch invite shopping coupons inquiry push; do want $s || continue
+          for s in roulette attendance steps scratch invite shopping coupons inquiry push puppy; do want $s || continue
             xcrun simctl terminate $UDID com.chaitji.app || true
             xcrun simctl launch $UDID com.chaitji.app -startTab home -openScreen $s -noATT -demo
             sleep 15

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 안드로이드 MainActivity.showTripClaims 팝업: 등급·점수 + "📺 광고 보고 2배" / "NP 받기" / "나중에"
+/// 안드로이드 MainActivity.showTripClaims 팝업: 등급·점수 + "📺 광고 보고 NP 더 받기" / "NP 받기" / "나중에"
 struct TripClaimPopup: View {
     let trip: PendingTrip
     let count: Int
@@ -20,8 +20,10 @@ struct TripClaimPopup: View {
                 Text("\(trip.points)P를 받을 수 있어요\n\(hoursLeft)시간 안에 받지 않으면 사라져요" + (count > 1 ? "\n(받을 주행 \(count)건)" : ""))
                     .font(.pd(14)).foregroundStyle(Brand.muted).multilineTextAlignment(.center).lineSpacing(3).padding(.top, 12)
                 VStack(spacing: 8) {
-                    button("📺 광고 보고 \(trip.points * 2)P 받기 (2배)", bg: Brand.blue, fg: .white) {
-                        close(); Task { await store.claimTrip(trip, double: true) }
+                    if trip.adBonus > 0 {
+                        button("📺 광고 보고 \(trip.adBonus)P 더 받기", bg: Brand.blue, fg: .white) {
+                            close(); Task { await store.claimTrip(trip, adBonus: true) }
+                        }
                     }
                     button("\(trip.points)P 받기", bg: Brand.yellow, fg: Brand.text) {
                         close(); Task { await store.claimTrip(trip) }

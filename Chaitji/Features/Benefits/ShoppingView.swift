@@ -176,7 +176,7 @@ private struct ShopHistoryView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(Mall.find(r.merchantId)?.name ?? r.merchantId).font(.pd(15, .bold)).foregroundStyle(Brand.text)
                 Text(r.product).font(.pd(12)).foregroundStyle(Brand.muted).lineLimit(1)
-                Text("\(r.day) · \(r.price.formatted())원").font(.pd(12)).foregroundStyle(Brand.muted)
+                Text("\(r.day) · \(r.price.ko)원").font(.pd(12)).foregroundStyle(Brand.muted)
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 4) {

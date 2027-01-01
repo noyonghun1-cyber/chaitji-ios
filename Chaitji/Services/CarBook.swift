@@ -91,7 +91,7 @@ final class CarBook: ObservableObject {
         return "\(p[0].suffix(2)).\(m).\(d)"
     }
     static func newId() -> String { String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) }
-    static func num(_ v: Int64) -> String { v.formatted() }
+    static func num(_ v: Int64) -> String { v.ko }
 
     // MARK: 기록
     func add(_ e: Entry) {

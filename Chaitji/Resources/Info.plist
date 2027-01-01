@@ -43,7 +43,7 @@
 	<key>NSUserTrackingUsageDescription</key><string>맞춤 광고를 보여드리고 광고 시청 포인트를 정확히 적립하기 위해 사용합니다.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>주행 거리를 기록해 주행 포인트를 적립하고, 내 주변 주유소·충전소·주차장을 찾기 위해 사용합니다.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>앱을 닫아도 주행 거리를 기록해 주행 포인트를 적립하기 위해 사용합니다. 주행 중에만 기록하며 다른 용도로 쓰지 않습니다.</string>
-	<key>NSPhotoLibraryAddUsageDescription</key><string>교환한 쿠폰 이미지를 사진에 저장하기 위해 사용합니다.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key><string>교환한 쿠폰 이미지와 댕댕육아에서 찍은 강아지 사진을 저장하기 위해 사용합니다.</string>
 	<key>NSMotionUsageDescription</key><string>걸음 수 포인트와 차량 주행 시작·종료를 자동으로 감지하기 위해 사용합니다.</string>
 	<key>UIBackgroundModes</key><array><string>location</string><string>remote-notification</string></array>
 </dict>

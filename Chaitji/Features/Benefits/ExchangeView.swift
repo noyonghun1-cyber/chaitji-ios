@@ -101,10 +101,10 @@ struct ExchangeView: View {
                         ZStack { RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0xF4F5F7)); VoucherArt(item: item).padding(.horizontal, 40).padding(.vertical, 18) }
                             .frame(height: 170)
                         VStack(spacing: 10) {
-                            DialogRow(label: "보유 포인트", value: "\(bal.formatted())P")
-                            DialogRow(label: "사용 포인트", value: "-\(item.points.formatted())P")
+                            DialogRow(label: "보유 포인트", value: "\(bal.ko)P")
+                            DialogRow(label: "사용 포인트", value: "-\(item.points.ko)P")
                             Divider()
-                            DialogRow(label: "교환 후 남는 포인트", value: "\((bal - item.points).formatted())P", strong: true)
+                            DialogRow(label: "교환 후 남는 포인트", value: "\((bal - item.points).ko)P", strong: true)
                         }.padding(16).background(Color(hex: 0xF4F5F7)).clipShape(RoundedRectangle(cornerRadius: 14))
                         Text("상품은 영업일 1~2일 안에 내 상품함으로 보내드려요.").font(.caption).foregroundStyle(Brand.gray)
                     }
@@ -120,7 +120,7 @@ struct ExchangeView: View {
                             .frame(width: 96, height: 96).background(Color(hex: 0xFFF6D1)).clipShape(Circle())
                         Text("\(item.brand) \(item.title) 교환을 접수했어요.\n준비되면 내 상품함에서 확인할 수 있어요.")
                             .font(.subheadline).foregroundStyle(Brand.gray).multilineTextAlignment(.center)
-                        DialogRow(label: "남은 포인트", value: "\((catalog?.balance ?? 0).formatted())P", strong: true)
+                        DialogRow(label: "남은 포인트", value: "\((catalog?.balance ?? 0).ko)P", strong: true)
                             .padding(14).background(Color(hex: 0xF4F5F7)).clipShape(RoundedRectangle(cornerRadius: 14))
                     }
                 }
@@ -145,7 +145,7 @@ struct ExchangeView: View {
                 HStack(spacing: 8) {
                     Text("P").font(.footnote.heavy()).foregroundStyle(Color(hex: 0x7A5A00)).frame(width: 26, height: 26)
                         .background(Brand.yellow).clipShape(Circle()).overlay(Circle().stroke(Color(hex: 0xE8A800), lineWidth: 2))
-                    Text(catalog.map { $0.balance.formatted() } ?? "—").font(.system(size: 30, weight: .heavy)).foregroundStyle(Brand.ink)
+                    Text(catalog.map { $0.balance.ko } ?? "—").font(.system(size: 30, weight: .heavy)).foregroundStyle(Brand.ink)
                 }
                 Button("내 상품함") { showOrders = true }.font(.footnote.bold()).foregroundStyle(Brand.ink)
                     .padding(.horizontal, 12).padding(.vertical, 7).background(.white).clipShape(RoundedRectangle(cornerRadius: 10))
@@ -169,8 +169,8 @@ struct ExchangeView: View {
             }.frame(height: 136)
             Text(item.brand).font(.caption).foregroundStyle(Brand.gray).padding(.top, 7)
             Text(item.title).font(.subheadline.bold()).foregroundStyle(Brand.ink).lineLimit(2)
-            Text("\(item.points.formatted()) P").font(.subheadline.heavy()).foregroundStyle(Brand.ink)
-            Text(left > 0 ? "\(left.formatted())P 더 모으면 교환" : "지금 교환 가능").font(.caption)
+            Text("\(item.points.ko) P").font(.subheadline.heavy()).foregroundStyle(Brand.ink)
+            Text(left > 0 ? "\(left.ko)P 더 모으면 교환" : "지금 교환 가능").font(.caption)
                 .foregroundStyle(left > 0 ? Brand.gray : Color(hex: 0x12A86B))
         }
     }
@@ -179,7 +179,7 @@ struct ExchangeView: View {
         guard let c = catalog else { return }
         if !c.enabled { toast = "상품 교환은 곧 오픈해요. 포인트를 미리 모아 두세요!" }
         else if item.soldOut { toast = "품절된 상품이에요." }
-        else if c.balance < item.points { toast = "\((item.points - c.balance).formatted())P가 더 필요해요." }
+        else if c.balance < item.points { toast = "\((item.points - c.balance).ko)P가 더 필요해요." }
         else { confirm = item }
     }
 
@@ -254,7 +254,7 @@ struct VoucherArt: View {
                 HStack(alignment: .bottom) {
                     Text(isAmount ? "모바일 금액권" : "모바일 교환권").font(.system(size: 9, weight: .bold)).opacity(0.8)
                     Spacer()
-                    Text(item.faceValue > 0 ? "\(item.faceValue.formatted())원" : item.title).font(.subheadline.heavy()).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(item.faceValue > 0 ? "\(item.faceValue.ko)원" : item.title).font(.subheadline.heavy()).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }.foregroundStyle(colors.1).padding(10)
         }.shadow(color: .black.opacity(0.1), radius: 2, y: 1)
@@ -318,7 +318,7 @@ struct OrdersView: View {
                         .background(b.1).clipShape(Capsule())
                     Text(o.brand).font(.caption).foregroundStyle(Brand.gray)
                     Text(o.title).font(.subheadline.bold()).foregroundStyle(Brand.ink).lineLimit(2)
-                    Text("\(o.createdAt.formatted(.dateTime.year().month().day())) · \(o.points.formatted())P")
+                    Text("\(o.createdAt.formatted(.dateTime.year().month().day())) · \(o.points.ko)P")
                         .font(.caption).foregroundStyle(Brand.gray)
                 }
                 Spacer(minLength: 0)

@@ -65,7 +65,7 @@ struct CarBookView: View {
             if let e = deleting {
                 BrandDialog(title: "이 기록을 지울까요?", cancel: "취소", confirm: "지우기", onCancel: { deleting = nil },
                             onConfirm: { book.delete(e.id); deleting = nil }) {
-                    Text("\(CarBook.pretty(e.date)) \(e.kind.label) \(e.amount.formatted())원\n지운 기록은 되돌릴 수 없어요.")
+                    Text("\(CarBook.pretty(e.date)) \(e.kind.label) \(e.amount.ko)원\n지운 기록은 되돌릴 수 없어요.")
                         .font(.pd(14)).foregroundStyle(Brand.muted).multilineTextAlignment(.center)
                 }
             }
@@ -102,10 +102,10 @@ struct CarBookView: View {
         let sum = totals.reduce(Int64(0)) { $0 + $1.1 }
         let prev = book.monthTotals(String(CarBook.addMonths(month + "-01", -1).prefix(7))).reduce(Int64(0)) { $0 + $1.1 }
         let note: String = sum == 0 && prev == 0 ? "주유·충전·세차·정비 비용을 적어 보세요"
-            : prev == 0 ? "\(m)월 기록" : sum >= prev ? "지난달보다 \((sum - prev).formatted())원 더 썼어요" : "지난달보다 \((prev - sum).formatted())원 아꼈어요"
+            : prev == 0 ? "\(m)월 기록" : sum >= prev ? "지난달보다 \((sum - prev).ko)원 더 썼어요" : "지난달보다 \((prev - sum).ko)원 아꼈어요"
         return VStack(alignment: .leading, spacing: 0) {
             Text(isNow ? "이번 달 차에 쓴 돈" : "\(m)월에 차에 쓴 돈").font(.pd(14, .bold)).foregroundStyle(Brand.muted)
-            Text("\(sum.formatted())원").font(.pd(30, .heavy)).foregroundStyle(Brand.text).padding(.top, 8)
+            Text("\(sum.ko)원").font(.pd(30, .heavy)).foregroundStyle(Brand.text).padding(.top, 8)
             Text(note).font(.pd(13)).foregroundStyle(Brand.muted).padding(.top, 6)
             if sum > 0 {
                 VStack(spacing: 0) {
@@ -119,7 +119,7 @@ struct CarBookView: View {
                                     RoundedRectangle(cornerRadius: 6).fill(Brand.yellow).frame(width: g.size.width * max(0.04, CGFloat(v) / CGFloat(sum)))
                                 }
                             }.frame(height: 10)
-                            Text("\(v.formatted())원").font(.pd(13, .bold)).foregroundStyle(Brand.text).frame(width: 86, alignment: .trailing)
+                            Text("\(v.ko)원").font(.pd(13, .bold)).foregroundStyle(Brand.text).frame(width: 86, alignment: .trailing)
                         }.padding(.vertical, 5)
                     }
                 }.padding(.top, 14)
@@ -151,21 +151,21 @@ struct CarBookView: View {
     // MARK: 리포트
     private var reportCard: some View {
         let r = book.report
-        let year: String = r.yearTotal >= 10_000_000 ? "\((r.yearTotal / 10_000).formatted())만원"
+        let year: String = r.yearTotal >= 10_000_000 ? "\((r.yearTotal / 10_000).ko)만원"
             : r.yearTotal >= 100_000 ? String(format: "%.1f만원", Double(r.yearTotal) / 10_000).replacingOccurrences(of: ".0만", with: "만")
-            : "\(r.yearTotal.formatted())원"
+            : "\(r.yearTotal.ko)원"
         return VStack(spacing: 14) {
             HStack(spacing: 0) {
                 stat("평균 연비", r.kmPerLiter.map { String(format: "%.1fkm/L", $0) } ?? "-")
                 Rectangle().fill(Brand.line).frame(width: 1, height: 34)
-                stat("1km당 기름값", r.wonPerKm.map { "\($0.formatted())원" } ?? "-")
+                stat("1km당 기름값", r.wonPerKm.map { "\($0.ko)원" } ?? "-")
                 Rectangle().fill(Brand.line).frame(width: 1, height: 34)
                 stat("올해 쓴 돈", year)
             }
             Group {
                 if let avg = r.avgFuelPrice {
                     Button { router.openMap("gas") } label: {
-                        Text("💡 최근 주유 단가는 평균 L당 \(avg.formatted())원이에요. 지도에서 최저가 주유소를 찾아 보세요  최저가 보기 ›")
+                        Text("💡 최근 주유 단가는 평균 L당 \(avg.ko)원이에요. 지도에서 최저가 주유소를 찾아 보세요  최저가 보기 ›")
                     }.buttonStyle(.plain)
                 } else {
                     Text("💡 주유할 때 주유량(L)과 누적 주행거리를 함께 적으면 연비와 1km당 기름값을 계산해 드려요")
@@ -251,7 +251,7 @@ struct CarBookView: View {
                             Text(subline(e)).font(.pd(12.5)).foregroundStyle(Brand.muted).lineLimit(1)
                         }
                         Spacer(minLength: 6)
-                        Text("\(e.amount.formatted())원").font(.pd(15, .heavy)).foregroundStyle(Brand.text)
+                        Text("\(e.amount.ko)원").font(.pd(15, .heavy)).foregroundStyle(Brand.text)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)
                     .contentShape(Rectangle())
@@ -267,7 +267,7 @@ struct CarBookView: View {
         var p = [CarBook.pretty(e.date)]
         if !e.memo.isEmpty { p.append(e.kind.label) }
         if let l = e.liters { p.append("\(trim(l))L") }
-        if let o = e.odometer { p.append("\(o.formatted())km") }
+        if let o = e.odometer { p.append("\(o.ko)km") }
         if e.oil { p.append("엔진오일") }
         return p.joined(separator: " · ")
     }

@@ -36,7 +36,7 @@ struct ScratchView: View {
                     VStack(spacing: 10) {
                         Text("한 장마다 아래 확률로 하나가 나와요.").font(.pd(14)).foregroundStyle(Brand.muted)
                         VStack(spacing: 8) {
-                            ForEach(s.odds, id: \.self) { o in DialogRow(label: "\(o.points.formatted())P", value: "\(Self.trim(o.percent))%", strong: true) }
+                            ForEach(s.odds, id: \.self) { o in DialogRow(label: "\(o.points.ko)P", value: "\(Self.trim(o.percent))%", strong: true) }
                         }.padding(14).box(Color(hex: 0xF4F5F7), 14)
                     }
                 }
@@ -49,7 +49,7 @@ struct ScratchView: View {
 
     private func load() async {
         error = nil
-        do { state = try await api.scratchState(); store.scratchTickets = state?.tickets ?? 0 } catch {
+        do { let s = try await api.scratchState(); state = s; store.setScratch(s) } catch {
             #if DEBUG
             if AppRouter.demo { state = .demo; return }
             #endif
@@ -68,7 +68,7 @@ struct ScratchView: View {
             VStack(spacing: 4) {
                 Image("ic3d_scratch").resizable().scaledToFit().frame(width: 54, height: 54)
                 if let a = amount {
-                    Text("+\(a.formatted())P").font(.pd(40, .heavy)).foregroundStyle(orange).scaleEffect(revealed ? 1 : 0.6)
+                    Text("+\(a.ko)P").font(.pd(40, .heavy)).foregroundStyle(orange).scaleEffect(revealed ? 1 : 0.6)
                     Text(a >= 1000 ? "축하해요! 큰 당첨이에요 🎉" : "당첨! 포인트가 적립됐어요").font(.pd(15, .bold)).foregroundStyle(Brand.text)
                 } else if !playing {
                     Text(s.adAvailable ? "오늘 복권을 다 긁었어요\n광고 보면 한 장 더!" : "오늘 복권을 다 긁었어요\n내일 또 한 장 받아요")
@@ -89,7 +89,7 @@ struct ScratchView: View {
                 ForEach(Array(s.winners.prefix(5).enumerated()), id: \.offset) { _, w in
                     HStack {
                         Text("🎉 \(w.name)님").font(.pd(14, .bold)).foregroundStyle(Brand.text); Spacer()
-                        Text("\(w.amount.formatted())P 당첨").font(.pd(14, .heavy)).foregroundStyle(orange)
+                        Text("\(w.amount.ko)P 당첨").font(.pd(14, .heavy)).foregroundStyle(orange)
                     }
                 }
             }.padding(18).frame(maxWidth: .infinity, alignment: .leading).box().padding(.top, 12)

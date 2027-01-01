@@ -6,6 +6,6 @@ struct InviteBanner: View {
     var body: some View {
         Button(action: action) { Image("banner_invite").resizable().scaledToFit().frame(maxWidth: .infinity) }
             .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-            .accessibilityLabel("친구 태우면 선물상자, 친구도 나도 10~1,000P. 초대하기")
+            .accessibilityLabel("친구 태우면 선물상자, 친구 추천하면 최대 10,000P. 초대하기")
     }
 }

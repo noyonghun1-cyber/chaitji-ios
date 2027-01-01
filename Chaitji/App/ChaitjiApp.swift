@@ -7,7 +7,7 @@ import KakaoSDKAuth
 import GoogleSignIn
 import UserNotifications
 
-extension Notification.Name { static let openTrips = Notification.Name("openTrips") }
+extension Notification.Name { static let openTrips = Notification.Name("openTrips"); static let openedFromPush = Notification.Name("openedFromPush") }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication,
@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if r.notification.request.content.userInfo["openTrips"] as? Bool == true {
             await MainActor.run { NotificationCenter.default.post(name: .openTrips, object: nil) }
         } else if let target = r.notification.request.content.userInfo["target"] as? String {
-            await MainActor.run { PushCenter.shared.open(target) }
+            await MainActor.run { NotificationCenter.default.post(name: .openedFromPush, object: nil); PushCenter.shared.open(target) }
         }
     }
 }
@@ -60,6 +60,7 @@ struct ChaitjiApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(session)
+                .environment(\.locale, Locale(identifier: "ko_KR"))
                 .onOpenURL { url in
                     if InviteCode.handle(url) { AppRouter.shared.tab = .home; return }
                     if AuthApi.isKakaoTalkLoginUrl(url) { _ = AuthController.handleOpenUrl(url: url) }

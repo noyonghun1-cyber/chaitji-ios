@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// 친구초대 (안드로이드 InviteScreen 과 같은 규칙·그림): 친구가 가입하고 첫 출석하면 친구도 나도 상자, 4명이 차면 만석 상자.
+/// 친구초대 (안드로이드 InviteScreen 과 같은 규칙·그림): 친구가 가입하고 첫 출석하면 친구도 나도 상자, 10명이 차면 만석 상자(3,000P).
 struct InviteView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = RewardsStore.shared
@@ -40,7 +40,7 @@ struct InviteView: View {
                             Text("상자를 열면 아래 확률로 포인트가 나와요. 구간 안에서는 1P 단위로 모두 같은 확률이에요.")
                                 .font(.pd(13)).foregroundStyle(Brand.muted).padding(.bottom, 4)
                             Text("상자").font(.pd(14, .heavy)); rows(s.boxOdds)
-                            Text("만석 상자").font(.pd(14, .heavy)).padding(.top, 8); rows(s.fullOdds)
+                            Text("만석 상자").font(.pd(14, .heavy)).padding(.top, 8); DialogRow(label: "친구 10명마다", value: "3,000P")
                         }.padding(14).box(Color(hex: 0xF4F5F7), 14)
                     }.frame(maxHeight: 340)
                 }
@@ -49,7 +49,7 @@ struct InviteView: View {
     }
 
     private func rows(_ t: [InviteState.Tier]) -> some View {
-        ForEach(t, id: \.self) { DialogRow(label: "\($0.min.formatted())~\($0.max.formatted())P", value: "\(ScratchView.trim($0.percent))%") }
+        ForEach(t, id: \.self) { DialogRow(label: $0.min == $0.max ? "\($0.min.ko)P" : "\($0.min.ko)~\($0.max.ko)P", value: "\(ScratchView.trim($0.percent))%") }
     }
 
     private func load() async {
@@ -66,14 +66,16 @@ struct InviteView: View {
     }
 
     private func scene(_ s: InviteState) -> some View {
-        let late = !s.waiting.isEmpty && s.seats.count < 4
+        let late = !s.waiting.isEmpty && s.seats.count < InviteState.seatCount
+        // 그림의 자리는 4개라 10명이 차면 만석, 그 전에는 최대 3명까지 그려요
+        let drawn = s.seats.count >= InviteState.seatCount ? 4 : min(s.seats.count, 3)
         let rode = s.unopened.contains { $0.kind == "mine" }
-        return InviteSceneWeb(script: "showScene(\(s.seats.count),\(rode),\(late),\(departed),\(s.cars),false)", follow: driving ? "drive()" : nil)
+        return InviteSceneWeb(script: "showScene(\(drawn),\(rode),\(late),\(departed),\(s.cars),false)", follow: driving ? "drive()" : nil)
             .aspectRatio(390.0 / 236.0, contentMode: .fit)
-            .accessibilityElement().accessibilityLabel("빈자리 4개 중 \(s.seats.count)개에 친구가 탄 자동차")
+            .accessibilityElement().accessibilityLabel("\(InviteState.seatCount)자리 중 \(s.seats.count)명이 탄 자동차")
             .overlay(alignment: .topLeading) {
                 HStack(spacing: 6) {
-                    chip("받은 포인트 ", "\(s.totalPoints.formatted())P")
+                    chip("받은 포인트 ", "\(s.totalPoints.ko)P")
                     if s.cars > 0 { chip("채운 차 ", "\(s.cars)대") }
                 }.padding(.leading, 12).padding(.top, 10)
             }
@@ -89,22 +91,29 @@ struct InviteView: View {
         let n = s.seats.count
         let next = s.unopened.first { $0.kind == "mine" } ?? s.unopened.first
         let late = s.waiting.first
-        let guide = "친구가 가입하고 첫 출석하면 열려요.\n상자에서 10~1,000P가 나와요."
+        let guide = "친구가 가입하고 첫 출석하면 열려요.\n상자에서 100~10,000P가 나와요."
         let head: (String, String) = {
             if next?.kind == "mine" { return ("\(next?.friendName ?? "친구")님이 탔어요!", "내 상자도 하나 도착했어요.") }
-            if next?.kind == "full" { return departed ? ("만석 상자가 도착했어요!", "최소 100P, 많으면 1,000P까지 나와요.") : ("가득 찼어요!", "출발하면 100P부터 나오는 만석 상자가 와요.") }
+            if next?.kind == "full" {
+                // 예전 4명 기준으로 받은 만석 상자(full_1 …)는 3,000P가 아니에요
+                let ten = (Int(next?.id.replacingOccurrences(of: "full_", with: "") ?? "") ?? 0) > 1000
+                return departed ? ("만석 상자가 도착했어요!", ten ? "3,000P가 들어 있어요." : "열어서 포인트를 확인해 보세요.")
+                    : ("가득 찼어요!", ten ? "출발하면 3,000P 만석 상자가 와요." : "출발하면 만석 상자가 와요.")
+            }
             if let late { return ("\(late)님이 거의 다 왔어요", "가입은 했고, 첫 출석만 하면 타요.") }
             if n == 0 { return (s.cars > 0 ? "새 차가 왔어요!" : "친구를 태우면\n둘 다 상자를 받아요", guide) }
-            return ("\(4 - n)자리 남았어요", guide)
+            return ("\(InviteState.seatCount - n)명 더 모으면 3,000P", guide)
         }()
         return VStack(alignment: .leading, spacing: 0) {
             Text(head.0).font(.pd(25, .heavy)).foregroundStyle(Brand.text).lineSpacing(4)
             Text(head.1).font(.pd(15)).foregroundStyle(Brand.muted).lineSpacing(3).padding(.top, 8)
-            HStack(spacing: 8) { ForEach(0..<4, id: \.self) { seat($0, s) } }.padding(.top, 14)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
+                ForEach(0..<InviteState.seatCount, id: \.self) { seat($0, s) }
+            }.padding(.top, 14)
             HStack(spacing: 10) {
                 Image("invite_box_full").resizable().scaledToFit().frame(width: 34, height: 34)
-                Text("만석 상자").font(.pd(15, .bold)).foregroundStyle(.white); Spacer()
-                Text("100P부터").font(.pd(18, .heavy)).foregroundStyle(sky)
+                Text("친구 10명 만석 상자").font(.pd(15, .bold)).foregroundStyle(.white); Spacer()
+                Text("3,000P").font(.pd(18, .heavy)).foregroundStyle(sky)
             }.padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 8).box(Brand.dark, 16).padding(.top, 10)
 
             Group {
@@ -120,7 +129,7 @@ struct InviteView: View {
                 else { big("카카오톡으로 선물상자 보내기", Brand.yellow, Brand.dark) { InviteShare.kakao(s.code) } }
             }.padding(.top, 18)
 
-            if next == nil && n < 4 {
+            if next == nil && n < InviteState.seatCount {
                 HStack(spacing: 0) {
                     small("초대 코드 복사") { UIPasteboard.general.string = s.code; store.toast = "초대 코드를 복사했어요." }
                     small("상자 확률 보기") { showOdds = true }
@@ -144,12 +153,12 @@ struct InviteView: View {
     private func seat(_ i: Int, _ s: InviteState) -> some View {
         let seat = i < s.seats.count ? s.seats[i] : nil
         let late = seat == nil && i == s.seats.count && !s.waiting.isEmpty
-        let sub = seat.map { $0.opened ? "+\($0.amount.formatted())P" : "상자 도착" } ?? (late ? "출석 전" : "상자 1개")
+        let sub = seat.map { $0.opened ? "+\($0.amount.ko)P" : "상자 도착" } ?? (late ? "출석 전" : "상자 1개")
         let fill: UInt32 = seat != nil ? 0xFFF1C0 : late ? 0xEAF0FF : 0xF1F3F6
         let line = seat != nil ? sky : late ? blue : Color(hex: 0xC9CFD9)
         return VStack(spacing: 4) {
-            Text(seat?.name ?? (late ? s.waiting[0] : "\(i + 1)명")).font(.pd(16, .heavy)).foregroundStyle(Brand.text).lineLimit(1).minimumScaleFactor(0.6)
-            Text(sub).font(.pd(13, .bold)).foregroundStyle(late ? blue : Brand.muted).lineLimit(1).minimumScaleFactor(0.7)
+            Text(seat?.name ?? (late ? s.waiting[0] : "\(i + 1)명")).font(.pd(13, .heavy)).foregroundStyle(Brand.text).lineLimit(1).minimumScaleFactor(0.7)
+            Text(sub).font(.pd(11, .bold)).foregroundStyle(late ? blue : Brand.muted).lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(.horizontal, 4).padding(.vertical, 9).frame(maxWidth: .infinity).box(Color(hex: fill), 16)
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(line, style: StrokeStyle(lineWidth: 2, dash: seat != nil ? [] : [5, 4])))
@@ -202,12 +211,12 @@ private struct OpenBoxView: View {
     var body: some View {
         VStack(spacing: 0) {
             BackHeader(title: kindName, tint: .white) { dismiss() }
-            Text(done ? "\((amount ?? 0).formatted())P가 나왔어요!" : "\(kindName)를 열어요").font(.pd(26, .heavy)).foregroundStyle(.white).padding(.top, 26)
+            Text(done ? "\((amount ?? 0).ko)P가 나왔어요!" : "\(kindName)를 열어요").font(.pd(26, .heavy)).foregroundStyle(.white).padding(.top, 26)
             Text(error ?? (done ? "내 포인트로 들어왔어요." : "세 번 누르면 열려요.")).font(.pd(15)).foregroundStyle(Color(hex: 0xD5DDF2))
                 .multilineTextAlignment(.center).padding(.top, 8).padding(.horizontal, 24)
             InviteSceneWeb(script: "showBox('\(art)',0)", follow: done ? "setStep(3)" : taps > 0 && taps < 3 ? "setStep(\(taps))" : nil, onTap: tap)
                 .frame(height: 300).padding(.top, 10).accessibilityHidden(true)
-            if done { Text("\((amount ?? 0).formatted())P").font(.pd(48, .heavy)).foregroundStyle(Color(hex: 0xFFC907)).transition(.scale) }
+            if done { Text("\((amount ?? 0).ko)P").font(.pd(48, .heavy)).foregroundStyle(Color(hex: 0xFFC907)).transition(.scale) }
             else {
                 HStack(spacing: 10) { ForEach(0..<3, id: \.self) { i in Circle().fill(i < taps ? Color(hex: 0xFFC907) : .white.opacity(0.28)).frame(width: 12, height: 12) } }.padding(.top, 18)
             }

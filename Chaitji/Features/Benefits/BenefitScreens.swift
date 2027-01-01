@@ -21,6 +21,7 @@ struct BenefitScreenView: View {
             case .coupons: DealsView()
             case .inquiry: InquiryView()
             case .push: PushSettingsView()
+            case .puppy: PuppyView()
             }
         }
         .overlay(alignment: .bottom) { ToastView(text: $store.toast).padding(.bottom, 40) }
@@ -201,7 +202,7 @@ struct AttendanceScreen: View {
                     // 노란 히어로
                     VStack(spacing: 0) {
                         Emo("calendar", 68)
-                        Text(finalBonus != nil ? "매일 출석하고 최대 \(finalBonus!.formatted())P 더 받기" : "매일 출석 체크하고 포인트 받기")
+                        Text(finalBonus != nil ? "매일 출석하고 최대 \(finalBonus!.ko)P 더 받기" : "매일 출석 체크하고 포인트 받기")
                             .font(.pd(20, .bold)).foregroundStyle(RU.ink).multilineTextAlignment(.center).padding(.top, 14)
                         Text(!loggedIn ? "로그인하면 출석 기록이 저장돼요" : a.attendanceStreak > 0 ? "연속 출석 \(a.attendanceStreak)일차" : "오늘부터 연속 출석 시작")
                             .font(.pd(14, .bold)).foregroundStyle(RU.ink)
@@ -302,7 +303,7 @@ struct AttendanceScreen: View {
                 }
             }
             if !a.streakBonuses.isEmpty {
-                Text(a.streakBonuses.sorted { $0.key < $1.key }.map { "연속 \($0.key)일 +\($0.value.formatted())P" }.joined(separator: " · ") + "!")
+                Text(a.streakBonuses.sorted { $0.key < $1.key }.map { "연속 \($0.key)일 +\($0.value.ko)P" }.joined(separator: " · ") + "!")
                     .font(.pd(15, .bold)).foregroundStyle(Color(hex: 0x8A6400)).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity).padding(.horizontal, 12).padding(.vertical, 14).box(RU.yellowSoft, 14)
                     .padding(.top, 22)
@@ -339,7 +340,7 @@ struct AttendanceScreen: View {
                 .scaleEffect(next && pulse ? 1.1 : (pop && !popped ? 0.2 : 1))
                 .rotationEffect(.degrees(pop && !popped ? -25 : 0))
                 if let bonus, !stamped {
-                    Text("+\(bonus.formatted())").font(.pd(10, .heavy)).foregroundStyle(.white)
+                    Text("+\(bonus.ko)").font(.pd(10, .heavy)).foregroundStyle(.white)
                         .padding(.horizontal, 5).padding(.vertical, 2).background(Capsule().fill(Color(hex: 0xFF7A1A)))
                         .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                 }
@@ -393,7 +394,7 @@ struct StepsScreen: View {
         VStack(spacing: 0) {
             ScreenBar(title: "만보기", close: { dismiss() }) {
                 Button { dismiss(); router.screen = .history } label: {
-                    Text(loggedIn ? "⚡ \(a.balance.formatted())P  ›" : "— P").font(.pd(14, .bold)).foregroundStyle(RU.ink)
+                    Text(loggedIn ? "⚡ \(a.balance.ko)P  ›" : session.isLoggedIn ? "확인 중" : "로그인 전").font(.pd(14, .bold)).foregroundStyle(RU.ink)
                         .padding(.leading, 12).padding(.trailing, 14).padding(.vertical, 7).background(Capsule().fill(.white))
                 }.buttonStyle(.plain)
             }
@@ -410,6 +411,8 @@ struct StepsScreen: View {
         }
         .background(RU.yellow.ignoresSafeArea(edges: .top))
         .overlay { if let p = popup { RewardPopupView(spec: p) { withAnimation { popup = nil } } } }
+        .overlay { if let p = store.slotOffer { RewardPopupView(spec: p) { withAnimation { store.slotOffer = nil } } } }
+        .onDisappear { store.slotOffer = nil }
         .task {
             steps.start()
             await store.load()
@@ -430,7 +433,7 @@ struct StepsScreen: View {
                 let busy = store.busy.contains("tier-\(next.steps)")
                 return ("한 개씩 받기", !busy, { Task { await store.stepTier(next, steps: today) } })
             }
-            return ("\((next.steps - today).formatted())걸음 더 걸으면 받을 수 있어요", false, {})
+            return ("\((next.steps - today).ko)걸음 더 걸으면 받을 수 있어요", false, {})
         }()
         let allActive = reachable.count >= 2 && a.adsEnabled && loggedIn
         return HStack(alignment: .bottom, spacing: 8) {
@@ -478,7 +481,8 @@ struct StepsScreen: View {
         let now = StepSlot.nowMinute
         return card {
             Text("하루 \(a.stepSlots.count)번 받아요").font(.pd(17, .bold)).foregroundStyle(RU.ink)
-            Text("최대 \(a.stepSlots.reduce(Int64(0)) { $0 + $1.points }.formatted())P").font(.pd(13)).foregroundStyle(RU.muted)
+            Text("최대 \(a.stepSlots.reduce(Int64(0)) { $0 + $1.points + $1.adPoints }.ko)P" + (a.stepSlots.contains { $0.adPoints > 0 } ? " · 받고 나서 광고 보면 더 받아요" : ""))
+                .font(.pd(13)).foregroundStyle(RU.muted)
                 .padding(.top, 6).padding(.bottom, 16)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(a.stepSlots) { slot in
@@ -487,6 +491,7 @@ struct StepsScreen: View {
                         Text("\(slot.points)P").font(.pd(15, .bold)).foregroundStyle(state == .ready ? RU.ink : Color(hex: 0xA3AAB6))
                         Coin(state: state).frame(width: 58, height: 58).padding(.top, 8).padding(.bottom, 10)
                         let label: (String, Color, Color) = {
+                            if slot.adLeft { return ("광고 +\(slot.adPoints)P", RU.yellow, RU.ink) }
                             switch state {
                             case .done: return ("받음", Color(hex: 0xF0F2F5), RU.offText)
                             case .ready: return ("받기", RU.yellow, RU.ink)
@@ -495,6 +500,7 @@ struct StepsScreen: View {
                             }
                         }()
                         Button {
+                            if slot.adLeft { Task { await store.stepSlotAd(slot) }; return }
                             switch state {
                             case .ready: Task { await store.stepSlot(slot, restore: false) }
                             case .missed:
@@ -521,7 +527,7 @@ struct StepsScreen: View {
         return card {
             HStack {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("오늘 걸어서 \(kcal.formatted()) kcal").font(.pd(13)).foregroundStyle(RU.muted)
+                    Text("오늘 걸어서 \(kcal.ko) kcal").font(.pd(13)).foregroundStyle(RU.muted)
                     Text("\(Self.food(kcal)) 만큼 칼로리를 소모했어요").font(.pd(16, .bold)).foregroundStyle(RU.ink)
                 }
                 Spacer(minLength: 8)
@@ -535,7 +541,7 @@ struct StepsScreen: View {
         let avg = walked.isEmpty ? 0 : walked.reduce(0) { $0 + $1.1 } / walked.count
         return card {
             Text("최근 7일 동안 하루").font(.pd(13)).foregroundStyle(RU.muted)
-            Text("평균 \(avg.formatted())걸음 걸었어요").font(.pd(16, .bold)).foregroundStyle(RU.ink).padding(.top, 6).padding(.bottom, 10)
+            Text("평균 \(avg.ko)걸음 걸었어요").font(.pd(16, .bold)).foregroundStyle(RU.ink).padding(.top, 6).padding(.bottom, 10)
             WeekChart(days: week).frame(height: 170)
         }
     }
@@ -545,7 +551,7 @@ struct StepsScreen: View {
         return card {
             Text("걸음 단계 보상").font(.pd(17, .bold)).foregroundStyle(RU.ink)
             Text(tiers.isEmpty ? "곧 열려요"
-                 : "1,000걸음마다 \(tiers[0].points)P · 하루 최대 \(tiers.reduce(Int64(0)) { $0 + $1.points }.formatted())P · \(claimedCount)/\(tiers.count) 받음")
+                 : "1,000걸음마다 \(tiers[0].points)P · 하루 최대 \(tiers.reduce(Int64(0)) { $0 + $1.points }.ko)P · \(claimedCount)/\(tiers.count) 받음")
                 .font(.pd(13)).foregroundStyle(RU.muted).padding(.top, 6).padding(.bottom, 16)
             ForEach(Array(stride(from: 0, to: tiers.count, by: 5)), id: \.self) { start in
                 HStack(alignment: .top, spacing: 0) {
@@ -555,7 +561,7 @@ struct StepsScreen: View {
                             let ready = !t.claimed && today >= t.steps && t == next
                             VStack(spacing: 6) {
                                 Coin(state: t.claimed ? .done : ready ? .ready : .locked).frame(width: 44, height: 44)
-                                Text(t.steps == 10_000 ? "1만" : t.steps % 1000 == 0 ? "\(t.steps / 1000)천" : t.steps.formatted())
+                                Text(t.steps == 10_000 ? "1만" : t.steps % 1000 == 0 ? "\(t.steps / 1000)천" : t.steps.ko)
                                     .font(.pd(12, .bold)).foregroundStyle(ready ? RU.ink : RU.offText)
                             }.frame(maxWidth: .infinity)
                         } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
@@ -676,7 +682,7 @@ struct StepsScreen: View {
                 let r: CGFloat = passed ? 6 : 5
                 c.fill(Path(ellipseIn: CGRect(x: x - r, y: roadY - r, width: r * 2, height: r * 2)), with: .color(passed ? Color(hex: 0xE5A100) : .white))
                 if !many || i == 0 || i == stops.count - 1 || i == stops.count / 2 {
-                    let label = s == 0 ? "0" : s == 10_000 ? "만보" : s.formatted()
+                    let label = s == 0 ? "0" : s == 10_000 ? "만보" : s.ko
                     c.draw(Text(label).font(.pd(13, .bold)).foregroundColor(RU.ink), at: CGPoint(x: x, y: roadY + 22))
                 }
             }
@@ -716,7 +722,7 @@ struct StepsScreen: View {
                 c.draw(Text("+\(popPoints)P").font(.pd(12 * scale, .bold)).foregroundColor(RU.ink.opacity(alpha)), at: CGPoint(x: carX, y: cy))
             }
             // 말풍선
-            let txt = known ? "\(steps.formatted())걸음" : "걸음 확인 중"
+            let txt = known ? "\(steps.ko)걸음" : "걸음 확인 중"
             let resolved = c.resolve(Text(txt).font(.pd(15, .bold)).foregroundColor(RU.ink))
             let tw = resolved.measure(in: size).width + 26
             let bx = min(max(carX, tw / 2 + 8), w - tw / 2 - 8)
@@ -746,7 +752,7 @@ struct StepsScreen: View {
                            with: .color(today ? RU.yellow : Color(hex: 0xE6E9EE)))
                     c.draw(Text(d.0).font(.pd(12, today ? .bold : .regular)).foregroundColor(today ? RU.ink : RU.muted), at: CGPoint(x: cx, y: h - 10))
                     if today && d.1 > 0 {
-                        c.draw(Text(d.1.formatted()).font(.pd(13, .bold)).foregroundColor(Color(hex: 0xC98F00)), at: CGPoint(x: cx, y: h - labelH - bh - 12))
+                        c.draw(Text(d.1.ko).font(.pd(13, .bold)).foregroundColor(Color(hex: 0xC98F00)), at: CGPoint(x: cx, y: h - labelH - bh - 12))
                     }
                 }
             }
@@ -801,12 +807,25 @@ struct RouletteScreen: View {
     @State private var spinning = false
     @State private var failed = false
     @State private var result: (amount: Int64, already: Bool)?
+    @State private var showOdds = false
     private let colors: [UInt32] = [0xFFD84D, 0xFFF1B8, 0xC9D8FF, 0xFFC9C2, 0xFFF1B8, 0xBDEBD3, 0xFFE08A, 0xE4D6FF]
 
     var body: some View {
         let a = store.account
         let prizes = a.roulettePrizes.isEmpty ? [1, 3, 5, 10, 30, 100] : a.roulettePrizes
-        if let r = result { resultPage(r, prizes: prizes, a: a) } else { wheelPage(a, prizes: prizes) }
+        Group { if let r = result { resultPage(r, prizes: prizes, a: a) } else { wheelPage(a, prizes: prizes) } }
+            .overlay {
+                if showOdds {
+                    BrandDialog(title: "행운룰렛 당첨 확률", confirm: "확인했어요", onCancel: { showOdds = false }, onConfirm: { showOdds = false }) {
+                        VStack(spacing: 10) {
+                            Text("한 번 돌릴 때마다 아래 확률로 하나가 나와요.").font(.pd(14)).foregroundStyle(RU.muted)
+                            VStack(spacing: 8) {
+                                ForEach(a.rouletteOdds, id: \.self) { o in DialogRow(label: "\(o.points.ko)P", value: "\(ScratchView.trim(o.percent))%", strong: true) }
+                            }.padding(14).box(Color(hex: 0xF4F5F7), 14)
+                        }
+                    }
+                }
+            }
     }
 
     private func wheelPage(_ a: RewardAccount, prizes: [Int64]) -> some View {
@@ -819,14 +838,14 @@ struct RouletteScreen: View {
             if failed { return "다시 시도" }
             if !a.rouletteSpun { return "룰렛 돌리기" }
             if canAgain { return "광고 보고 한 번 더 돌리기" }
-            return "오늘은 \(a.rouletteAmount.formatted())P 당첨! 내일 또 만나요"
+            return "오늘은 \(a.rouletteAmount.ko)P 당첨! 내일 또 만나요"
         }()
         return VStack(spacing: 0) {
             ScreenBar(close: { dismiss() }) { EmptyView() }
             ScrollView {
                 VStack(spacing: 0) {
                     Text("매일 하는 행운 룰렛").font(.pd(24, .bold)).foregroundStyle(RU.ink)
-                    Text("하루 한 번, 최대 \((prizes.max() ?? 0).formatted())P의 주인공이 되어 보세요!").font(.pd(14)).foregroundStyle(RU.muted)
+                    Text("하루 한 번, 최대 \((prizes.max() ?? 0).ko)P의 주인공이 되어 보세요!").font(.pd(14)).foregroundStyle(RU.muted)
                         .multilineTextAlignment(.center).padding(.top, 10).padding(.bottom, 22)
                     ZStack(alignment: .top) {
                         Wheel(prizes: prizes, colors: colors).frame(width: 290, height: 290).rotationEffect(.degrees(angle))
@@ -840,6 +859,11 @@ struct RouletteScreen: View {
                             .frame(maxWidth: .infinity, minHeight: 56).box(active || !session.isLoggedIn ? RU.yellow : RU.gray, 14)
                     }.buttonStyle(.plain).disabled(!(active || !session.isLoggedIn)).padding(.top, 22)
                     Text("하루 1회 무료" + (bonusOn ? " · 광고 보면 1회 더" : "")).font(.pd(13)).foregroundStyle(RU.muted).padding(.top, 12)
+                    if !a.rouletteOdds.isEmpty {
+                        Button { showOdds = true } label: {
+                            Text("포인트는 즉시 적립돼요 · 확률 안내").font(.pd(12)).foregroundStyle(Color(hex: 0x8A7A3A)).padding(.vertical, 10)
+                        }.padding(.top, 12)
+                    }
                     Text("룰렛 이벤트는 차있지가 운영하며 Apple은 후원사가 아니고 이벤트와 관련이 없습니다.")
                         .font(.pd(11)).foregroundStyle(RU.muted).multilineTextAlignment(.center).padding(.top, 28)
                 }
@@ -872,21 +896,20 @@ struct RouletteScreen: View {
 
     /// 결과 화면: 큰 금액 카드 + 운에 따라 다른 문구
     private func resultPage(_ r: (amount: Int64, already: Bool), prizes: [Int64], a: RewardAccount) -> some View {
-        let maxP = prizes.max() ?? r.amount
-        let big = r.amount >= maxP / 2 && r.amount > 0
+        let big = r.amount >= 50
         let canAgain = a.rouletteBonusEnabled && !a.rouletteBonusSpun && !r.already
         return VStack(spacing: 0) {
             ScreenBar(close: { dismiss() }) { EmptyView() }
             ScrollView {
                 VStack(spacing: 0) {
-                    Text(r.already ? "오늘은 이미\n\(r.amount.formatted())P를 받았어요" : big ? "축하해요!\n큰 행운이 찾아왔어요" : "다음에는 더 큰 행운이\n찾아오길 응원할게요")
+                    Text(r.already ? "오늘은 이미\n\(r.amount.ko)P를 받았어요" : big ? "축하해요!\n큰 행운이 찾아왔어요" : "다음에는 더 큰 행운이\n찾아오길 응원할게요")
                         .font(.pd(23, .bold)).foregroundStyle(RU.ink).multilineTextAlignment(.center).lineSpacing(5)
                     ZStack {
                         RoundedRectangle(cornerRadius: 30, style: .continuous)
                             .fill(LinearGradient(colors: [Color(hex: 0xFFD84D), Color(hex: 0xFFB800)], startPoint: .topLeading, endPoint: .bottomTrailing))
                             .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
                         VStack(spacing: 0) {
-                            Text("\(r.amount.formatted())P").font(.pd(58, .heavy)).foregroundStyle(RU.ink).minimumScaleFactor(0.5).lineLimit(1)
+                            Text("\(r.amount.ko)P").font(.pd(58, .heavy)).foregroundStyle(RU.ink).minimumScaleFactor(0.5).lineLimit(1)
                                 .padding(.top, 46).padding(.horizontal, 12)
                             Spacer()
                             Emo("bolt", 76).padding(.bottom, 30)
@@ -935,7 +958,7 @@ struct RouletteScreen: View {
                     c.stroke(wedge, with: .color(.white), lineWidth: 2)
                     var t = c
                     t.translateBy(x: center.x, y: center.y); t.rotate(by: .degrees(Double(i) * slice + slice / 2))
-                    t.draw(Text("\(pts.formatted())P").font(.pd(s / 15, .heavy)).foregroundColor(pts == maxP ? Color(hex: 0xC05A00) : RU.ink),
+                    t.draw(Text("\(pts.ko)P").font(.pd(s / 15, .heavy)).foregroundColor(pts == maxP ? Color(hex: 0xC05A00) : RU.ink),
                            at: CGPoint(x: 0, y: -r * 0.62 - s / 45))
                 }
                 let hub = s * 0.13

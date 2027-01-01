@@ -12,6 +12,8 @@ struct ScratchState {
 }
 
 struct InviteState {
+    /// functions/rewards/scratch.js 의 SEATS 와 같아야 해요
+    static let seatCount = 10
     struct Seat: Hashable { let name: String; let opened: Bool; let amount: Int64 }
     struct Box: Hashable, Identifiable { let id, kind: String; let friendName: String?; let opened: Bool }
     struct Tier: Hashable { let min, max: Int64; let percent: Double }
@@ -48,7 +50,7 @@ extension RewardsAPI {
 
     // MARK: 친구초대
     func inviteState() async throws -> InviteState {
-        let d = JSON(try await call("rewardsInviteState"))
+        let d = JSON(try await call("rewardsInviteState", ["seats10": true]))
         func box(_ j: JSON) -> InviteState.Box? {
             j.str("id").isEmpty ? nil : .init(id: j.str("id"), kind: j.str("kind"), friendName: j.str("friendName").isEmpty ? nil : j.str("friendName"), opened: j.bool("opened"))
         }
@@ -58,7 +60,7 @@ extension RewardsAPI {
         var s = InviteState()
         s.code = d.str("code"); s.totalPoints = d.i64("totalPoints"); s.cars = d.int("cars"); s.riders = d.int("riders")
         if d.has("maxInvites") { s.maxInvites = d.int("maxInvites") }
-        s.seats = d.objects("seats").prefix(4).map { .init(name: $0.str("name", "친구"), opened: $0.bool("opened"), amount: $0.i64("amount")) }
+        s.seats = d.objects("seats").prefix(InviteState.seatCount).map { .init(name: $0.str("name", "친구"), opened: $0.bool("opened"), amount: $0.i64("amount")) }
         s.waiting = d.objects("waiting").map { $0.str("name", "친구") }
         s.unopened = d.objects("unopened").compactMap(box)
         s.friendBox = (d.raw["friendBox"] as? [String: Any]).map(JSON.init).flatMap(box)
@@ -150,7 +152,7 @@ extension ScratchState {
 extension InviteState {
     static var demo: InviteState {
         var s = InviteState(); s.code = "ABC123"; s.totalPoints = 320; s.seats = [.init(name: "민지", opened: true, amount: 120), .init(name: "준호", opened: true, amount: 200)]
-        s.boxOdds = [.init(min: 10, max: 50, percent: 80)]; return s
+        s.boxOdds = [.init(min: 100, max: 199, percent: 80)]; return s
     }
 }
 #endif

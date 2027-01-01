@@ -7,6 +7,8 @@ final class RewardsStore: ObservableObject {
     @Published var account = RewardAccount()
     @Published var loaded = false
     @Published var loading = false
+    /// 마지막 불러오기가 실패했어요 ("다시 불러오기" 표시)
+    @Published var failed = false
     @Published var toast: String?
     /// 화면 가운데 안내 팝업 (포인트 충전소 준비 중 등)
     @Published var notice: RewardPopup?
@@ -21,6 +23,10 @@ final class RewardsStore: ObservableObject {
 
     /// 남은 복권 장수 (홈 미션 줄)
     @Published var scratchTickets = 0
+    /// 오늘 무료 복권을 긁었고 남은 복권이 없다 → "완료" / 광고 보고 한 장 더가 남아 있다
+    @Published var scratchDone = false
+    @Published var scratchAd = false
+    func setScratch(_ s: ScratchState) { scratchTickets = s.tickets; scratchDone = !s.free && s.tickets == 0; scratchAd = s.adAvailable }
     private var scratchCheckedAt = Date.distantPast
     /// 1분에 한 번만. 초대 링크로 온 회원이면 초대한 친구에게 알리고, 첫 출석 뒤 상자도 받아 둬요.
     func refreshExtras() async {
@@ -28,19 +34,19 @@ final class RewardsStore: ObservableObject {
         scratchCheckedAt = Date()
         await InviteCode.announce()
         if account.claimed, await InviteCode.redeemPending() { toast = "친구가 보낸 선물상자가 왔어요! 홈 > 친구초대에서 열어 보세요." }
-        if let s = try? await api.scratchState() { scratchTickets = s.tickets }
+        if let s = try? await api.scratchState() { setScratch(s) }
     }
 
     func load() async {
         loading = true; defer { loading = false }
         do {
             account = try await api.account()
-            loaded = true
+            loaded = true; failed = false
             PushCenter.shared.update(slots: account.stepSlots)
             UserDefaults.standard.set(Int(account.balance), forKey: "cached_balance")
             if !warmed { warmed = true; api.warm(account) }
             if account.welcomeAmount > 0 { toast = "가입 축하 \(account.welcomeAmount)P가 적립됐어요!" }
-        } catch { toast = error.localizedDescription }
+        } catch { failed = true; toast = error.localizedDescription }
     }
 
     @discardableResult
@@ -73,6 +79,8 @@ final class RewardsStore: ObservableObject {
             let streak = (d["streak"] as? NSNumber)?.intValue ?? 0
             return bonus > 0 ? "출석 \(amount)P + 연속 보너스 \(bonus)P! (\(streak)일째)" : "출석 \(amount)P 적립! (\(streak)일째)"
         }) else { return nil }
+        // 초대 링크로 온 회원: 첫 출석을 하면 바로 상자를 받아 둬요
+        Task { if await InviteCode.redeemPending() { toast = "친구가 보낸 선물상자가 왔어요! 홈 > 친구초대에서 열어 보세요." } }
         return AttendanceResult(amount: (d["amount"] as? NSNumber)?.int64Value ?? 0, bonus: (d["bonus"] as? NSNumber)?.int64Value ?? 0,
                                 streak: (d["streak"] as? NSNumber)?.intValue ?? 0, restored: restore)
     }
@@ -93,11 +101,24 @@ final class RewardsStore: ObservableObject {
 
     func stepSlot(_ slot: StepSlot, restore: Bool) async {
         if restore { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 받을 수 있어요."; return } }
-        await claim("slot-\(slot.id)", { try await api.claimStepSlot(slot.id, restore: restore) }) { a, _ in "걸음 \(a)P 적립!" }
+        guard await claim("slot-\(slot.id)", { try await api.claimStepSlot(slot.id, restore: restore) }, success: { a, _ in "걸음 \(a)P 적립!" }) != nil,
+              !restore, let now = account.stepSlots.first(where: { $0.id == slot.id }), now.adLeft else { return }
+        // 받은 직후 "광고 보고 더 받기"를 한 번 권해요 (안드로이드 claimStepSlot 과 같음)
+        slotOffer = RewardPopup(title: "\(now.points)P를 받았어요!", art: .emo("bolt"), note: "광고를 보면 \(now.adPoints)P를 더 받을 수 있어요",
+                                primary: "광고 보고 \(now.adPoints)P 더 받기", onPrimary: { Task { await self.stepSlotAd(now) } }, secondary: "괜찮아요")
+    }
+
+    /// 만보기 화면에 띄우는 "광고 보고 더 받기" 팝업
+    @Published var slotOffer: RewardPopup?
+
+    /// 하루 3번: 받은 시간대의 추가분 (광고를 끝까지 본 뒤에만)
+    func stepSlotAd(_ slot: StepSlot) async {
+        guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 \(slot.adPoints)P를 더 받을 수 있어요."; return }
+        await claim("slot-\(slot.id)", { try await api.claimStepSlot(slot.id, ad: true) }) { a, _ in "광고 보너스 \(a)P가 적립됐어요." }
     }
 
     func stepTier(_ tier: StepTier, steps: Int) async {
-        await claim("tier-\(tier.steps)", { try await api.claimSteps(tier: tier.steps, steps: steps) }) { a, _ in "\(tier.steps.formatted())걸음 \(a)P 적립!" }
+        await claim("tier-\(tier.steps)", { try await api.claimSteps(tier: tier.steps, steps: steps) }) { a, _ in "\(tier.steps.ko)걸음 \(a)P 적립!" }
     }
 
     func watchAd() async {
@@ -133,14 +154,14 @@ final class RewardsStore: ObservableObject {
         return parts
     }
 
-    /// 주행 적립 팝업 (혜택 카드 "받기"·알림 모두 이 팝업으로 열려서 2배 선택지가 항상 보임)
+    /// 주행 적립 팝업 (혜택 카드 "받기"·알림 모두 이 팝업으로 열려서 광고 선택지가 항상 보임)
     @Published var tripPopup: PendingTrip?
 
-    func claimTrip(_ trip: PendingTrip, double: Bool = false) async {
-        if double { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 2배로 받을 수 있어요."; return } }
-        await claim("trip-\(trip.id)", { try await api.claimTrip(trip.id, double: double) }) { a, _ in
+    func claimTrip(_ trip: PendingTrip, adBonus: Bool = false) async {
+        if adBonus { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 \(trip.adBonus)P를 더 받을 수 있어요."; return } }
+        await claim("trip-\(trip.id)", { try await api.claimTrip(trip.id, adBonus: adBonus) }) { a, _ in
             DriveTracker.markClaimed(trip.id)
-            return double ? "광고 2배! 주행 포인트 \(a)P가 적립됐어요!" : "🚗 주행 \(a)P 적립!"
+            return adBonus ? "광고 보너스까지! 주행 포인트 \(a)P가 적립됐어요!" : "🚗 주행 \(a)P 적립!"
         }
     }
 }
