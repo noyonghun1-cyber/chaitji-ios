@@ -50,9 +50,12 @@ final class RewardsStore: ObservableObject {
     }
 
     @discardableResult
-    private func claim(_ key: String, _ work: () async throws -> [String: Any], success: (Int64, [String: Any]) -> String?) async -> [String: Any]? {
+    private func claim(_ key: String, now: ((inout RewardAccount) -> Void)? = nil, _ work: () async throws -> [String: Any], success: (Int64, [String: Any]) -> String?) async -> [String: Any]? {
         guard !busy.contains(key) else { return nil }
         busy.insert(key); defer { busy.remove(key) }
+        // 서버 응답을 기다리지 않고 먼저 "받음"으로 보여 줘요. 실패하면 되돌려요 (안드로이드 applyRewards)
+        let before = account
+        now?(&account)
         do {
             let d = try await work()
             let balance = (d["balance"] as? NSNumber)?.int64Value ?? account.balance
@@ -61,9 +64,30 @@ final class RewardsStore: ObservableObject {
             UserDefaults.standard.set(Int(balance), forKey: "cached_balance")
             if d["alreadyClaimed"] as? Bool == true { toast = "이미 받았어요." }
             else { toast = success(amount, d) }
-            await load()
+            // 다시 불러오기는 뒤에서 (기다리면 화면이 몇 초 멈춘 것처럼 보여요)
+            Task { await load() }
             return d["alreadyClaimed"] as? Bool == true ? nil : d
-        } catch { toast = error.localizedDescription; return nil }
+        } catch {
+            if now != nil { account = before; Task { await load() } }
+            toast = error.localizedDescription; return nil
+        }
+    }
+
+    /// 누르자마자 보여 줄 하루 3번 상태
+    private static func markSlot(_ id: String, ad: Bool) -> (inout RewardAccount) -> Void {
+        { acc in
+            guard let i = acc.stepSlots.firstIndex(where: { $0.id == id }) else { return }
+            if ad { acc.balance += acc.stepSlots[i].adPoints; acc.stepSlots[i].adClaimed = true }
+            else if !acc.stepSlots[i].claimed { acc.balance += acc.stepSlots[i].points; acc.stepSlots[i].claimed = true }
+        }
+    }
+
+    /// 누르자마자 보여 줄 걸음 단계 상태
+    private static func markTier(_ steps: Int) -> (inout RewardAccount) -> Void {
+        { acc in
+            guard let i = acc.stepTiers.firstIndex(where: { $0.steps == steps && !$0.claimed }) else { return }
+            acc.balance += acc.stepTiers[i].points; acc.stepTiers[i].claimed = true
+        }
     }
 
     /// 출석 결과 (출석 화면의 축하 팝업용)
@@ -91,7 +115,7 @@ final class RewardsStore: ObservableObject {
         guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 한 번에 받을 수 있어요."; return }
         var total: Int64 = 0
         for t in tiers {
-            if let d = await claim("tier-\(t.steps)", { try await api.claimSteps(tier: t.steps, steps: steps) }, success: { _, _ in nil }) {
+            if let d = await claim("tier-\(t.steps)", now: Self.markTier(t.steps), { try await api.claimSteps(tier: t.steps, steps: steps) }, success: { _, _ in nil }) {
                 total += (d["amount"] as? NSNumber)?.int64Value ?? 0
             }
             try? await Task.sleep(nanoseconds: 1_100_000_000)
@@ -101,7 +125,7 @@ final class RewardsStore: ObservableObject {
 
     func stepSlot(_ slot: StepSlot, restore: Bool) async {
         if restore { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 받을 수 있어요."; return } }
-        guard await claim("slot-\(slot.id)", { try await api.claimStepSlot(slot.id, restore: restore) }, success: { a, _ in "걸음 \(a)P 적립!" }) != nil,
+        guard await claim("slot-\(slot.id)", now: Self.markSlot(slot.id, ad: false), { try await api.claimStepSlot(slot.id, restore: restore) }, success: { a, _ in "걸음 \(a)P 적립!" }) != nil,
               !restore, let now = account.stepSlots.first(where: { $0.id == slot.id }), now.adLeft else { return }
         // 받은 직후 "광고 보고 더 받기"를 한 번 권해요 (안드로이드 claimStepSlot 과 같음)
         slotOffer = RewardPopup(title: "\(now.points)P를 받았어요!", art: .emo("bolt"), note: "광고를 보면 \(now.adPoints)P를 더 받을 수 있어요",
@@ -114,11 +138,11 @@ final class RewardsStore: ObservableObject {
     /// 하루 3번: 받은 시간대의 추가분 (광고를 끝까지 본 뒤에만)
     func stepSlotAd(_ slot: StepSlot) async {
         guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 \(slot.adPoints)P를 더 받을 수 있어요."; return }
-        await claim("slot-\(slot.id)", { try await api.claimStepSlot(slot.id, ad: true) }) { a, _ in "광고 보너스 \(a)P가 적립됐어요." }
+        await claim("slot-\(slot.id)", now: Self.markSlot(slot.id, ad: true), { try await api.claimStepSlot(slot.id, ad: true) }) { a, _ in "광고 보너스 \(a)P가 적립됐어요." }
     }
 
     func stepTier(_ tier: StepTier, steps: Int) async {
-        await claim("tier-\(tier.steps)", { try await api.claimSteps(tier: tier.steps, steps: steps) }) { a, _ in "\(tier.steps.ko)걸음 \(a)P 적립!" }
+        await claim("tier-\(tier.steps)", now: Self.markTier(tier.steps), { try await api.claimSteps(tier: tier.steps, steps: steps) }) { a, _ in "\(tier.steps.ko)걸음 \(a)P 적립!" }
     }
 
     func watchAd() async {
@@ -159,7 +183,10 @@ final class RewardsStore: ObservableObject {
 
     func claimTrip(_ trip: PendingTrip, adBonus: Bool = false) async {
         if adBonus { guard await AdService.shared.show() else { toast = "광고를 끝까지 보면 \(trip.adBonus)P를 더 받을 수 있어요."; return } }
-        await claim("trip-\(trip.id)", { try await api.claimTrip(trip.id, adBonus: adBonus) }) { a, _ in
+        await claim("trip-\(trip.id)", now: { acc in
+            acc.balance += trip.points + (adBonus ? trip.adBonus : 0)
+            acc.pendingTrips.removeAll { $0.id == trip.id }
+        }, { try await api.claimTrip(trip.id, adBonus: adBonus) }) { a, _ in
             DriveTracker.markClaimed(trip.id)
             return adBonus ? "광고 보너스까지! 주행 포인트 \(a)P가 적립됐어요!" : "🚗 주행 \(a)P 적립!"
         }

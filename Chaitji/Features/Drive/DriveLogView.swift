@@ -44,6 +44,7 @@ struct DriveLogView: View {
         }
         .task(id: "\(session.user?.uid ?? "")-\(router.tab == .car)") { if router.tab == .car { await reload() } }
         .onChange(of: store.tripPopup == nil) { closed in if closed && router.tab == .car { Task { await reload() } } }
+        .onChange(of: store.busy.contains { $0.hasPrefix("trip-") }) { busy in if !busy && router.tab == .car { Task { await reload() } } }
     }
 
     private func reload() async {
