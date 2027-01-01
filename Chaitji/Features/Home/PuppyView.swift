@@ -125,6 +125,9 @@ private struct PuppyWeb: UIViewRepresentable {
         w.scrollView.bounces = false; w.scrollView.contentInsetAdjustmentBehavior = .never
         w.navigationDelegate = c
         game.web = w
+        #if DEBUG
+        print("PUPPY page", Bundle.main.url(forResource: "index", withExtension: "html")?.path ?? "없음")
+        #endif
         if let page = Bundle.main.url(forResource: "index", withExtension: "html") {
             w.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         }
@@ -162,6 +165,19 @@ private struct PuppyWeb: UIViewRepresentable {
                 }) { ok, _ in DispatchQueue.main.async { replyHandler(ok, nil) } }
             }
         }
+
+        #if DEBUG
+        // 시뮬레이터 확인용 기록
+        func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+            print("PUPPY loaded", w.bounds.size)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                w.evaluateJavaScript("JSON.stringify([typeof puppyBack, document.querySelector('main').offsetHeight, document.body.innerText.slice(0,120)])") { r, e in print("PUPPY js", r ?? "", e ?? "") }
+            }
+        }
+        func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { print("PUPPY fail", e) }
+        func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { print("PUPPY fail early", e) }
+        func webViewWebContentProcessDidTerminate(_ w: WKWebView) { print("PUPPY process ended") }
+        #endif
 
         func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             decisionHandler(a.request.url?.isFileURL == true ? .allow : .cancel)

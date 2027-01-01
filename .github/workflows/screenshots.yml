@@ -42,12 +42,20 @@ jobs:
             sleep 25
             xcrun simctl io $UDID screenshot store-screenshots/$t.png
           done
-          for s in roulette attendance steps scratch invite shopping coupons inquiry push puppy; do want $s || continue
+          for s in roulette attendance steps scratch invite shopping coupons inquiry push; do want $s || continue
             xcrun simctl terminate $UDID com.chaitji.app || true
             xcrun simctl launch $UDID com.chaitji.app -startTab home -openScreen $s -noATT -demo
             sleep 15
             xcrun simctl io $UDID screenshot store-screenshots/screen-$s.png
           done
+          if want puppy; then
+            xcrun simctl terminate $UDID com.chaitji.app || true
+            xcrun simctl launch --console-pty $UDID com.chaitji.app -startTab home -openScreen puppy -noATT -demo > puppy.txt 2>&1 &
+            CP=$!; sleep 60
+            xcrun simctl io $UDID screenshot store-screenshots/screen-puppy.png
+            kill $CP 2>/dev/null || true
+            grep -a -A3 "PUPPY" puppy.txt || true
+          fi
           if want update; then
             xcrun simctl terminate $UDID com.chaitji.app || true
             xcrun simctl launch $UDID com.chaitji.app -startTab home -noATT -forceUpdate; sleep 12
