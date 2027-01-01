@@ -62,6 +62,10 @@ final class PuppyGame: ObservableObject {
 
     func load(_ uid: String) async {
         key = "puppy_\(uid)"; canUpload = false; state = .loading
+        #if DEBUG
+        // 시뮬레이터 화면 확인용 (-demo): 서버 없이 바로 열어요
+        if AppRouter.demo { state = .ready; return }
+        #endif
         let local = saved
         do {
             let call = Functions.functions(region: "asia-northeast3").httpsCallable("rewardsPuppy")
